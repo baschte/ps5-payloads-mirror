@@ -169,6 +169,7 @@ It calls `update_payloads.py`, uploads new assets as GitHub release files (`gh r
 | **actremotelink-pin** | `v2.0` | ActRemoteLink is a set of payloads and utilities for PS5 jailbreak workflows focused on offline activation of a local account and Remote Play / Chiaki pairing without PSN access. | `2026-06-21` | [Source](https://github.com/francoataffarel/ActRemoteLink/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/actremotelink-pin_v2.0.elf) |
 | **onionHEN** | `v1.0.0-beta3` | An all-in-one HEN and Toolbox for PlayStation 5 | `2026-12-07` | [Source](https://github.com/aydencharles/onionHEN/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/onionHEN_v1.0.0-beta3.elf) |
 | **apr-emu-updater** | `v2.0.6` | A standalone PS5 payload that keeps APR Emu up to date on installed titles | `2026-08-29` | [Source](https://github.com/tsuramatsu1/apr-emu-updater/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/apr-emu-updater_v2.0.6.elf) |
+| **lpz-framegen** | `v1.3.6` | No description provided. | `2026-12-08` | [Source](https://github.com/Lilpez/LPZ-Framegen/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/lpz-framegen_v1.3.6.elf) |
 <!-- PAYLOADS_END -->
 
 ## Support & Suggestions

@@ -322,6 +322,22 @@
       "sort_order": 173,
       "hidden": false,
       "title": "apr-emu-updater"
+    },
+    {
+      "name": "lpz-framegen",
+      "filename": "lpz-framegen_v1.3.6.elf",
+      "url": "https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/lpz-framegen_v1.3.6.elf",
+      "source": "https://github.com/Lilpez/LPZ-Framegen/releases",
+      "source_direct": "https://github.com/Lilpez/LPZ-Framegen/releases/download/v1.3.6/lpz_framegen.elf",
+      "asset_pattern": "lpz_framegen.elf",
+      "description": "",
+      "category": "Cheats & Patches",
+      "last_update": "2026-12-08",
+      "version": "v1.3.6",
+      "checksum": "87f1f738122a23fc37b543da516c816c67ddd1788959be7d8dcc67bf00b6e0fa",
+      "sort_order": 174,
+      "hidden": false,
+      "title": "LPZ-Framegen"
     }
   ]
 }
