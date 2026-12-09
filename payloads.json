@@ -338,6 +338,22 @@
       "sort_order": 174,
       "hidden": false,
       "title": "LPZ-Framegen"
+    },
+    {
+      "name": "prospero-manager",
+      "filename": "prospero-manager_v1.2.1.elf",
+      "url": "https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/prospero-manager_v1.2.1.elf",
+      "source": "https://github.com/notmaj0r/ProsperoMgr/releases",
+      "source_direct": "https://github.com/notmaj0r/ProsperoMgr/releases/download/v1.2.1/ProsperoMgr.elf",
+      "asset_pattern": "ProsperoMgr.elf",
+      "description": "A Web-Based All-In-One homebrew manager for your PlayStation 5!",
+      "category": "Console & File Management",
+      "last_update": "2026-11-15",
+      "version": "v1.2.1",
+      "checksum": "f9240e53ac5f035b36fb6eca2845dd49827eddfb133d1bbb2810b1a025db9c5b",
+      "sort_order": 175,
+      "hidden": false,
+      "title": "Prospero Manager"
     }
   ]
 }
