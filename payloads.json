@@ -237,7 +237,7 @@
       "category": "Network Services",
       "last_update": "2026-08-04",
       "version": "0.4",
-      "checksum": "dcb845f3570771275b22b37534bf924a7f8ae219fb91ef00c6bccab85d1c2420",
+      "checksum": "fcfb7d47c3b295560ea1603dc015f7c4950353ef0faca16428bd425680ef1fc5",
       "sort_order": 150,
       "hidden": false,
       "title": "nanoDNS"
