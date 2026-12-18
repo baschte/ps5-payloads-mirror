@@ -354,6 +354,22 @@
       "sort_order": 175,
       "hidden": false,
       "title": "Prospero Manager"
+    },
+    {
+      "name": "ps5-mvfg",
+      "filename": "ps5-mvfg_v0.9.elf",
+      "url": "https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/ps5-mvfg_v0.9.elf",
+      "source": "https://github.com/Swordpdf/ps5-mvfg/releases",
+      "source_direct": "https://github.com/Swordpdf/ps5-mvfg/releases/download/v0.9/auto-mvfg120.elf",
+      "asset_pattern": "auto-mvfg120.elf",
+      "description": "Adds frame generation to a PS5 game on a jailbroken PS5 or PS5 Pro",
+      "category": "Cheats & Patches",
+      "last_update": "2026-12-04",
+      "version": "v0.9",
+      "checksum": "b951778e8807ce9f00bb077ce418446aa9c10b4f4e3f8f6ddc8b99704ecd514e",
+      "sort_order": 176,
+      "hidden": false,
+      "title": "PS5 MVFG"
     }
   ]
 }
