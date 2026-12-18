@@ -370,6 +370,22 @@
       "sort_order": 176,
       "hidden": false,
       "title": "PS5 MVFG"
+    },
+    {
+      "name": "ps5-discord-ng",
+      "filename": "ps5-discord-ng_1.0.3.elf",
+      "url": "https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/ps5-discord-ng_1.0.3.elf",
+      "source": "https://github.com/geodox/ps5-discord-ng/releases",
+      "source_direct": "https://github.com/geodox/ps5-discord-ng/releases/download/1.0.3/ps5-discord-ng.elf",
+      "asset_pattern": "ps5-discord-ng.elf",
+      "description": "Discord Game Base voice chat and native Go Live streaming",
+      "category": "Network Services",
+      "last_update": "2026-12-18",
+      "version": "1.0.3",
+      "checksum": "9745c544206b573013b759794b7eb3eecc419db51b1a3352b644c0f84141e44c",
+      "sort_order": 177,
+      "hidden": false,
+      "title": "PS5 Discord NG"
     }
   ]
 }

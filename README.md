@@ -172,6 +172,7 @@ It calls `update_payloads.py`, uploads new assets as GitHub release files (`gh r
 | **lpz-framegen** | `v2.0` | Frame generation injected into a PS5 game on a jailbroken base PS5: the game runs at a locked 30 FPS and LPZ Framegen inserts a generated frame between every two real ones, so the TV gets 60 frames per second. Research code. | `2026-12-16` | [Source](https://github.com/Lilpez/LPZ-Framegen/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/lpz-framegen_v2.0.elf) |
 | **prospero-manager** | `v1.2.1` | A Web-Based All-In-One homebrew manager for your PlayStation 5! | `2026-11-15` | [Source](https://github.com/notmaj0r/ProsperoMgr/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/prospero-manager_v1.2.1.elf) |
 | **ps5-mvfg** | `v0.9` | Adds frame generation to a PS5 game on a jailbroken PS5 or PS5 Pro | `2026-12-04` | [Source](https://github.com/Swordpdf/ps5-mvfg/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/ps5-mvfg_v0.9.elf) |
+| **ps5-discord-ng** | `1.0.3` | Discord Game Base voice chat and native Go Live streaming | `2026-12-18` | [Source](https://github.com/geodox/ps5-discord-ng/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/ps5-discord-ng_1.0.3.elf) |
 <!-- PAYLOADS_END -->
 
 ## Support & Suggestions
