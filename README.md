@@ -173,6 +173,7 @@ It calls `update_payloads.py`, uploads new assets as GitHub release files (`gh r
 | **prospero-manager** | `v1.2.1` | A Web-Based All-In-One homebrew manager for your PlayStation 5! | `2026-11-15` | [Source](https://github.com/notmaj0r/ProsperoMgr/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/prospero-manager_v1.2.1.elf) |
 | **ps5-mvfg** | `v0.9` | Adds frame generation to a PS5 game on a jailbroken PS5 or PS5 Pro | `2026-12-04` | [Source](https://github.com/Swordpdf/ps5-mvfg/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/ps5-mvfg_v0.9.elf) |
 | **ps5-discord-ng** | `1.0.4` | Discord Game Base voice chat and native Go Live streaming | `2026-12-18` | [Source](https://github.com/geodox/ps5-discord-ng/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/ps5-discord-ng_1.0.4.elf) |
+| **gta-vi-modmenu** | `1` | A mod menu for GTA VI (story mode) on jailbroken PS5 consoles, with a pet companion system. | `2026-12-23` | [Source](https://github.com/re4re43/map/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/gta-vi-modmenu_1.elf) |
 <!-- PAYLOADS_END -->
 
 ## Support & Suggestions

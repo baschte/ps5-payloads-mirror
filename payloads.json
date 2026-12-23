@@ -386,6 +386,22 @@
       "sort_order": 177,
       "hidden": false,
       "title": "PS5 Discord NG"
+    },
+    {
+      "name": "gta-vi-modmenu",
+      "filename": "gta-vi-modmenu_1.elf",
+      "url": "https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/gta-vi-modmenu_1.elf",
+      "source": "https://github.com/re4re43/map/releases",
+      "source_direct": "https://github.com/re4re43/map/releases/download/1/map_by_tzc.elf",
+      "asset_pattern": "map_by_tzc.elf",
+      "description": "A mod menu for GTA VI (story mode) on jailbroken PS5 consoles, with a pet companion system.",
+      "category": "Cheats & Patches",
+      "last_update": "2026-12-23",
+      "version": "1",
+      "checksum": "5d7e0720ab2f6a12254afe1bf2dcdb5366d0cc0c6012d0491faee400f8e65bce",
+      "sort_order": 178,
+      "hidden": false,
+      "title": "GTA VI Modmenu"
     }
   ]
 }
