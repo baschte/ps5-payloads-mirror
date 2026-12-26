@@ -162,22 +162,6 @@
       "title": "garlic-savemgr"
     },
     {
-      "name": "kstuff-lite",
-      "filename": "kstuff-lite_v1.11.elf",
-      "url": "https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/kstuff-lite_v1.11.elf",
-      "source": "https://github.com/EchoStretch/kstuff-lite/releases",
-      "source_direct": "https://github.com/EchoStretch/kstuff-lite/releases/download/v1.11/kstuff.elf",
-      "asset_pattern": "kstuff.elf",
-      "description": "Lite version of kstuff",
-      "category": "Game Mounting & Runtime",
-      "last_update": "2026-09-20",
-      "version": "v1.11",
-      "checksum": "ab9a6cb4d3b1daf139d4d646e402b1cf569071acd64599c936d7a3a6164dc779",
-      "sort_order": 110,
-      "hidden": false,
-      "title": "kstuff-lite"
-    },
-    {
       "name": "shadowmountplus",
       "filename": "shadowmountplus_1.7beta1.elf",
       "url": "https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/shadowmountplus_1.7beta1.elf",
@@ -402,6 +386,38 @@
       "sort_order": 178,
       "hidden": false,
       "title": "GTA VI Modmenu"
+    },
+    {
+      "name": "kstuff-ng-14-xx",
+      "filename": "kstuff-ng-14-xx_v1.06.elf",
+      "url": "https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/kstuff-ng-14-xx_v1.06.elf",
+      "source": "https://github.com/EchoStretch/kstuff-ng/releases",
+      "source_direct": "https://github.com/EchoStretch/kstuff-ng/releases/download/v1.06/kstuff-14xx.elf",
+      "asset_pattern": "kstuff-14xx.elf",
+      "description": "",
+      "category": "Game Mounting & Runtime",
+      "last_update": "2026-12-26",
+      "version": "v1.06",
+      "checksum": "4774ca67f714d2ea2e26b7cd24f59ea949ecf51ecd3545908e84b903046df002",
+      "sort_order": 179,
+      "hidden": false,
+      "title": "Kstuff NG - 14.xx"
+    },
+    {
+      "name": "kstuff-ng",
+      "filename": "kstuff-ng_v1.06.elf",
+      "url": "https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/kstuff-ng_v1.06.elf",
+      "source": "https://github.com/EchoStretch/kstuff-ng/releases",
+      "source_direct": "https://github.com/EchoStretch/kstuff-ng/releases/download/v1.06/kstuff.elf",
+      "asset_pattern": "kstuff.elf",
+      "description": "",
+      "category": "Game Mounting & Runtime",
+      "last_update": "2026-12-26",
+      "version": "v1.06",
+      "checksum": "6dc551d67cbdf35fcaa5bf7f6f23c69e41b0304ebad8f32c5c5a19f1563663e3",
+      "sort_order": 180,
+      "hidden": false,
+      "title": "Kstuff NG"
     }
   ]
 }
