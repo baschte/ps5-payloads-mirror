@@ -209,6 +209,22 @@
       "sort_order": 180,
       "hidden": false,
       "title": "Kstuff NG"
+    },
+    {
+      "name": "openleonidamenu",
+      "filename": "openleonidamenu_v0.6.1-menu.elf",
+      "url": "https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/openleonidamenu_v0.6.1-menu.elf",
+      "source": "https://github.com/jamesst20/OpenLeonidaMenu/releases",
+      "source_direct": "https://github.com/jamesst20/OpenLeonidaMenu/releases/download/v0.6.1-menu/OpenLeonidaMenu-v0.6.1-125db7b1.elf",
+      "asset_pattern": "OpenLeonidaMenu-v0.6.1-125db7b1.elf",
+      "description": "Modmenu for GTA VI",
+      "category": "Cheats & Patches",
+      "last_update": "2026-12-28",
+      "version": "v0.6.1-menu",
+      "checksum": "9e8d43725b31d87ee706220ca6b7ca90c16211f392fe0c5442a3feb3a10b0b06",
+      "sort_order": 181,
+      "hidden": false,
+      "title": "OpenLeonidaMenu"
     }
   ]
 }
