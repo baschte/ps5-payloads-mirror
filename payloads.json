@@ -177,6 +177,22 @@
       "sort_order": 181,
       "hidden": false,
       "title": "OpenLeonidaMenu"
+    },
+    {
+      "name": "elnino-autoloader",
+      "filename": "elnino-autoloader_elnino-v1.0.7.elf",
+      "url": "https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/elnino-autoloader_elnino-v1.0.7.elf",
+      "source": "https://github.com/eymenhuda/elnino-autoloader/releases",
+      "source_direct": "https://github.com/eymenhuda/elnino-autoloader/releases/download/elnino-v1.0.7/eymenhuda-elninoautoloader.elf",
+      "asset_pattern": "eymenhuda-elninoautoloader.elf",
+      "description": "",
+      "category": "Console & File Management",
+      "last_update": "2026-12-27",
+      "version": "elnino-v1.0.7",
+      "checksum": "43b17b3bb177713469310ce7c7891b03273a78bf4c33eb5971d2440b1b028e81",
+      "sort_order": 182,
+      "hidden": false,
+      "title": "Elnino Autoloader"
     }
   ]
 }
