@@ -159,7 +159,7 @@ It calls `update_payloads.py`, uploads new assets as GitHub release files (`gh r
 | **ps5-discord-ng** | `1.0.7` | Discord Game Base voice chat and native Go Live streaming | `2026-12-25` | [Source](https://github.com/geodox/ps5-discord-ng/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/ps5-discord-ng_1.0.7.elf) |
 | **kstuff-ng-14-xx** | `v1.06` | No description provided. | `2026-12-26` | [Source](https://github.com/EchoStretch/kstuff-ng/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/kstuff-ng-14-xx_v1.06.elf) |
 | **kstuff-ng** | `v1.06` | No description provided. | `2026-12-26` | [Source](https://github.com/EchoStretch/kstuff-ng/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/kstuff-ng_v1.06.elf) |
-| **openleonidamenu** | `v0.6.1-menu` | Modmenu for GTA VI | `2026-12-28` | [Source](https://github.com/jamesst20/OpenLeonidaMenu/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/openleonidamenu_v0.6.1-menu.elf) |
+| **openleonidamenu** | `v0.7.0-menu` | Modmenu for GTA VI | `2026-12-29` | [Source](https://github.com/jamesst20/OpenLeonidaMenu/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/openleonidamenu_v0.7.0-menu.elf) |
 | **elnino-autoloader** | `elnino-v1.0.7` | No description provided. | `2026-12-27` | [Source](https://github.com/eymenhuda/elnino-autoloader/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/elnino-autoloader_elnino-v1.0.7.elf) |
 <!-- PAYLOADS_END -->
 
