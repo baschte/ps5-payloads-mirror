@@ -162,6 +162,7 @@ It calls `update_payloads.py`, uploads new assets as GitHub release files (`gh r
 | **openleonidamenu** | `v0.8.0-menu` | Modmenu for GTA VI | `2026-12-30` | [Source](https://github.com/jamesst20/OpenLeonidaMenu/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/openleonidamenu_v0.8.0-menu.elf) |
 | **elnino-autoloader** | `elnino-v1.0.8` | No description provided. | `2026-12-31` | [Source](https://github.com/eymenhuda/elnino-autoloader/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/elnino-autoloader_elnino-v1.0.8.elf) |
 | **kstuff-ng-pharaoh2k** | `v1.06-p2k.4` | Next-generation PS5 kstuff by EchoStretch and the community | `2026-12-31` | [Source](https://github.com/Pharaoh2k/kstuff-ng-p2k/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/kstuff-ng-pharaoh2k_v1.06-p2k.4.elf) |
+| **gtavi-fgng** | `v1.0.1` | No description provided. | `2026-12-31` | [Source](https://github.com/Swordpdf/ps5-fgng/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/gtavi-fgng_v1.0.1.elf) |
 <!-- PAYLOADS_END -->
 
 ## Support & Suggestions

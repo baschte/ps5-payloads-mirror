@@ -209,6 +209,22 @@
       "sort_order": 183,
       "hidden": false,
       "title": "Kstuff NG Pharaoh2k"
+    },
+    {
+      "name": "gtavi-fgng",
+      "filename": "gtavi-fgng_v1.0.1.elf",
+      "url": "https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/gtavi-fgng_v1.0.1.elf",
+      "source": "https://github.com/Swordpdf/ps5-fgng/releases",
+      "source_direct": "https://github.com/Swordpdf/ps5-fgng/releases/download/v1.0.1/ps5-fg-ng-1.0.1-lsfg4.elf",
+      "asset_pattern": "ps5-fg-ng-1.0.1-lsfg4.elf",
+      "description": "",
+      "category": "Cheats & Patches",
+      "last_update": "2026-12-31",
+      "version": "v1.0.1",
+      "checksum": "440004e937162c1edb1bcedadbc02d8006fed1320362539565e9eb4f8f8f025a",
+      "sort_order": 184,
+      "hidden": false,
+      "title": "GTAVI FGNG"
     }
   ]
 }
