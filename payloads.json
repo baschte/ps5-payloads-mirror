@@ -236,6 +236,24 @@
       "icon_key": "e4f6d1d88e181125f908130979fec972473ee322ccff7040ab7d97b5f60acfdd",
       "sort_order": 184,
       "hidden": false
+    },
+    {
+      "id": "app-dumper",
+      "name": "App Dumper",
+      "filename": "app-dumper_v2.10.6.elf",
+      "url": "https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/app-dumper_v2.10.6.elf",
+      "source": "https://github.com/zefie/ps5-app-dumper/releases",
+      "source_direct": "https://github.com/zefie/ps5-app-dumper/releases/download/v2.10.6/ps5-app-dumper.rar",
+      "asset_pattern": "ps5-app-dumper.rar",
+      "extract_file": "ps5-app-dumper.elf",
+      "description": "Allows to dump games up to latest 14.42 Firmware",
+      "category": "Game Dumping",
+      "last_update": "2026-12-31",
+      "version": "v2.10.6",
+      "checksum": "c3c76ea7857d9995f4fa9c4f6eb6f2e7245cf6ec208a492e1d6320843d079c83",
+      "icon_key": "46fab792f7965547ab21be24f75868db3f65f41509c1fc8cd6e79c8a68c6d1b3",
+      "sort_order": 185,
+      "hidden": false
     }
   ]
 }
