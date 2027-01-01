@@ -10,7 +10,7 @@ interface CandidatePickerProps {
 
 /**
  * Shared "which file, exactly" picker for add/edit: a flattened list of
- * plausible top-level assets and ZIP-nested members, shown whenever a
+ * plausible top-level assets and archive members, shown whenever a
  * release has more than one candidate.
  */
 export function CandidatePicker({

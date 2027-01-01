@@ -7,11 +7,13 @@ dependencies = [
     "fastapi[standard]>=0.115.0",
     # Signs/verifies the session cookie issued by the login flow.
     "PyJWT>=2.8.0",
+    # Scales and converts mirror icons (see mirror_icons.py).
+    "Pillow>=10.0",
 ]
 
 [tool.fastapi]
 entrypoint = "server.main:app"
 
 [tool.setuptools]
-py-modules = ["mirror_core", "add_payload", "update_payloads"]
+py-modules = ["mirror_core", "mirror_icons", "add_payload", "update_payloads"]
 packages = ["server"]

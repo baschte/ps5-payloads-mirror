@@ -4,6 +4,7 @@ import { ApiError } from "../types";
 import type { Candidate, Payload } from "../types";
 import { IconPlus } from "./icons";
 import { CandidatePicker } from "./CandidatePicker";
+import { IconPicker } from "./IconPicker";
 
 interface AddMirrorFormProps {
   onAdded: (payload: Payload) => void;
@@ -18,6 +19,7 @@ export function AddMirrorForm({ onAdded, onError, knownCategories }: AddMirrorFo
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("");
+  const [icon, setIcon] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<Candidate[] | null>(null);
   const [chosen, setChosen] = useState<Candidate | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -36,12 +38,14 @@ export function AddMirrorForm({ onAdded, onError, knownCategories }: AddMirrorFo
         category: category.trim() || null,
         asset_name: chosen?.asset_name ?? null,
         extract_file: chosen?.member_name ?? null,
+        icon,
       });
       onAdded(payload);
       setUrl("");
       setTitle("");
       setDescription("");
       setCategory("");
+      setIcon(null);
       setCandidates(null);
       setChosen(null);
     } catch (err) {
@@ -133,6 +137,15 @@ export function AddMirrorForm({ onAdded, onError, knownCategories }: AddMirrorFo
             ))}
           </datalist>
         </div>
+
+        <IconPicker
+          id="mirror-icon"
+          value={icon}
+          onChange={setIcon}
+          onError={onError}
+          name={title}
+          disabled={submitting}
+        />
 
         {candidates && (
           <CandidatePicker

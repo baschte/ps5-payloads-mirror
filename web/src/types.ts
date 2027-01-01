@@ -1,5 +1,7 @@
 export interface Payload {
+  /** Permanent identifier, published as `id`. */
   name: string;
+  /** Display name; absent if it equals `name`. */
   title?: string | null;
   filename?: string | null;
   url?: string | null;
@@ -12,12 +14,16 @@ export interface Payload {
   last_update?: string | null;
   version?: string | null;
   checksum?: string | null;
+  /** The mirror's image as a data URI. */
+  icon?: string | null;
   sort_order?: number | null;
   hidden: boolean;
 }
 
 export interface UpdateResult {
   updated: boolean;
+  /** `attention`: the file couldn't be identified or fetched, or seems left behind. */
+  status: "updated" | "current" | "attention";
   item: Payload;
   message: string;
 }
@@ -33,6 +39,8 @@ export interface SchedulerStatus {
   last_run: string | null;
   next_run: string | null;
   last_summary: string | null;
+  /** Mirrors the last run couldn't keep up to date. */
+  attention: { name: string; message: string }[];
 }
 
 export interface CollectionTitle {
@@ -50,7 +58,7 @@ export interface GitPushResult {
   message: string;
 }
 
-/** One selectable candidate file for an ambiguous release (top-level asset, or a member inside a ZIP asset). */
+/** One selectable candidate file for an ambiguous release (top-level asset, or a member inside a ZIP or RAR asset). */
 export interface Candidate {
   asset_name: string;
   member_name: string | null;
@@ -64,6 +72,8 @@ export interface EditPayloadRequest {
   category?: string | null;
   asset_name?: string | null;
   extract_file?: string | null;
+  /** Data URI, URL or `@user`. Omitted or null: unchanged; empty: remove. */
+  icon?: string | null;
 }
 
 /** Whether a login is required for this deployment, and whether we have one. */

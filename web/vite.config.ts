@@ -11,6 +11,7 @@ export default defineConfig({
     proxy: {
       "/api": "http://localhost:8000",
       "/payloads.json": "http://localhost:8000",
+      "/icons.json": "http://localhost:8000",
     },
   },
   build: {

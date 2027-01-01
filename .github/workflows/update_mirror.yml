@@ -22,6 +22,9 @@ jobs:
         with:
           python-version: '3.x'
 
+      - name: Install bsdtar (unpacks .rar release assets)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libarchive-tools
+
       - name: Run Payloads Update Script
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -48,6 +51,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add payloads.json README.md
+          # Only exists once a mirror has an icon.
+          if [ -f icons.json ]; then git add icons.json; fi
           if git diff --cached --quiet; then
             echo "No changes to commit"
           else

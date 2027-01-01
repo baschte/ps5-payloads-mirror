@@ -12,7 +12,7 @@ event loop is never blocked.
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import FastAPI, HTTPException, Path as PathParam, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
@@ -197,8 +197,13 @@ class Payload(BaseModel):
     last_update: str | None = None
     version: str | None = None
     checksum: str | None = None
+    icon_key: str | None = None
+    icon: str | None = Field(default=None, description="The icon as a data URI.")
     sort_order: int | None = None
     hidden: bool = False
+
+
+ICON_DESCRIPTION = "Icon as an image data URI, an image URL, a GitHub file link, or @github-user."
 
 
 class AddPayloadRequest(BaseModel):
@@ -212,8 +217,11 @@ class AddPayloadRequest(BaseModel):
     )
     extract_file: str | None = Field(
         default=None,
-        description="Internal .elf/.bin path to extract when the chosen asset is a ZIP with multiple members.",
+        description="Internal .elf/.bin path to extract when the chosen asset is an archive with multiple members.",
     )
+
+
+    icon: str | None = Field(default=None, description=ICON_DESCRIPTION)
 
 
 class EditPayloadRequest(BaseModel):
@@ -230,7 +238,13 @@ class EditPayloadRequest(BaseModel):
     )
     extract_file: str | None = Field(
         default=None,
-        description="Internal .elf/.bin path to extract when the chosen asset is a ZIP with multiple members.",
+        description="Internal .elf/.bin path to extract when the chosen asset is an archive with multiple members.",
+    )
+
+
+    icon: str | None = Field(
+        default=None,
+        description=f"{ICON_DESCRIPTION} Omit to leave unchanged; send an empty string to remove it.",
     )
 
 
@@ -252,12 +266,18 @@ class SetHiddenRequest(BaseModel):
 
 class UpdateResult(BaseModel):
     updated: bool
+    status: Literal["updated", "current", "attention"]
     item: Payload
     message: str
 
 
 class UpdateAllResult(UpdateResult):
     name: str
+
+
+class AttentionItem(BaseModel):
+    name: str
+    message: str
 
 
 class SchedulerStatus(BaseModel):
@@ -267,6 +287,7 @@ class SchedulerStatus(BaseModel):
     last_run: str | None = None
     next_run: str | None = None
     last_summary: str | None = None
+    attention: list[AttentionItem] = []
 
 
 class SchedulerConfig(BaseModel):
@@ -294,6 +315,20 @@ def _raise_http(exc: MirrorError) -> None:
     raise HTTPException(status_code=400, detail=str(exc))
 
 
+def _with_icons(items: list[dict]) -> list[dict]:
+    """Add each mirror's icon data, which is stored apart from the mirror."""
+    icons = mirror_core.load_icons()
+    return [{**item, "icon": icons.get(item.get("icon_key"))} for item in items]
+
+
+def _with_icon(item: dict) -> dict:
+    return _with_icons([item])[0]
+
+
+def _update_with_icon(result: dict) -> dict:
+    return {**result, "item": _with_icon(result["item"])}
+
+
 # --------------------------------------------------------------------------- #
 # API
 # --------------------------------------------------------------------------- #
@@ -314,15 +349,15 @@ def update_title(body: CollectionTitle) -> CollectionTitle:
 
 @app.get("/api/payloads")
 def list_payloads() -> list[Payload]:
-    return mirror_core.load_payloads()
+    return _with_icons(mirror_core.load_payloads())
 
 
 @app.get("/payloads.json", include_in_schema=False)
 def raw_payloads_json() -> FileResponse:
     """Public, raw payloads.json feed served under a clean URL.
 
-    Same data as ``/api/payloads`` but as the exact file on disk, with CORS
-    open so it can be consumed from other origins.
+    The exact file on disk (visible mirrors only, in Payload Manager's format),
+    with CORS open so it can be consumed from other origins.
     """
     return FileResponse(
         mirror_core.JSON_FILE,
@@ -334,14 +369,24 @@ def raw_payloads_json() -> FileResponse:
     )
 
 
+@app.get("/icons.json", include_in_schema=False)
+def raw_icons_json() -> Response:
+    """Public icon catalog; payloads.json refers to it by a relative URL."""
+    headers = {"Access-Control-Allow-Origin": "*", "Cache-Control": "no-cache"}
+    if not mirror_core.ICONS_FILE.exists():
+        return JSONResponse({"icons": {}}, headers=headers)
+    return FileResponse(mirror_core.ICONS_FILE, media_type="application/json", headers=headers)
+
+
 @app.post("/api/payloads", status_code=201)
 def add_payload(req: AddPayloadRequest) -> Payload:
     try:
         with mirror_core.DATA_LOCK:
-            return mirror_core.add_payload(
+            return _with_icon(mirror_core.add_payload(
                 req.url, req.description, req.extract_file,
                 asset_name=req.asset_name, title=req.title, category=req.category,
-            )
+                icon=req.icon,
+            ))
     except MirrorError as e:
         _raise_http(e)
 
@@ -366,7 +411,7 @@ def reorder_payloads(req: ReorderRequest) -> list[Payload]:
     """
     try:
         with mirror_core.DATA_LOCK:
-            return mirror_core.reorder_payloads(req.names)
+            return _with_icons(mirror_core.reorder_payloads(req.names))
     except MirrorError as e:
         _raise_http(e)
 
@@ -375,7 +420,7 @@ def reorder_payloads(req: ReorderRequest) -> list[Payload]:
 def edit_payload(name: Annotated[str, PathParam()], req: EditPayloadRequest) -> Payload:
     try:
         with mirror_core.DATA_LOCK:
-            return mirror_core.edit_payload(
+            return _with_icon(mirror_core.edit_payload(
                 name,
                 url=req.url,
                 description=req.description,
@@ -383,7 +428,8 @@ def edit_payload(name: Annotated[str, PathParam()], req: EditPayloadRequest) -> 
                 category=req.category,
                 extract_file=req.extract_file,
                 asset_name=req.asset_name,
-            )
+                icon=req.icon,
+            ))
     except MirrorError as e:
         _raise_http(e)
 
@@ -392,7 +438,7 @@ def edit_payload(name: Annotated[str, PathParam()], req: EditPayloadRequest) -> 
 def set_payload_hidden(name: Annotated[str, PathParam()], req: SetHiddenRequest) -> Payload:
     try:
         with mirror_core.DATA_LOCK:
-            return mirror_core.set_hidden(name, req.hidden)
+            return _with_icon(mirror_core.set_hidden(name, req.hidden))
     except MirrorError as e:
         _raise_http(e)
 
@@ -400,14 +446,14 @@ def set_payload_hidden(name: Annotated[str, PathParam()], req: SetHiddenRequest)
 @app.post("/api/payloads/update-all")
 def update_all() -> list[UpdateAllResult]:
     with mirror_core.DATA_LOCK:
-        return mirror_core.update_all()
+        return [_update_with_icon(r) for r in mirror_core.update_all()]
 
 
 @app.post("/api/payloads/{name}/update")
 def update_payload(name: Annotated[str, PathParam()]) -> UpdateResult:
     try:
         with mirror_core.DATA_LOCK:
-            return mirror_core.update_one(name)
+            return _update_with_icon(mirror_core.update_one(name))
     except MirrorError as e:
         _raise_http(e)
 

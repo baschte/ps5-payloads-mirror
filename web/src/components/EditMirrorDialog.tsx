@@ -4,6 +4,7 @@ import { editPayload, getPayloadCandidates } from "../api";
 import { ApiError } from "../types";
 import type { Candidate, Payload } from "../types";
 import { CandidatePicker } from "./CandidatePicker";
+import { IconPicker } from "./IconPicker";
 import { IconX } from "./icons";
 
 interface EditMirrorDialogProps {
@@ -15,12 +16,13 @@ interface EditMirrorDialogProps {
   knownCategories: string[];
 }
 
-/** Modal to edit an existing mirror's source URL, description, category, and asset/file selection. */
+/** Modal to edit an existing mirror's source URL, title, description, category, image, and asset/file selection. */
 export function EditMirrorDialog({ payload, onSaved, onClose, onError, knownCategories }: EditMirrorDialogProps) {
   const [url, setUrl] = useState(payload.source ?? "");
   const [title, setTitle] = useState(payload.title ?? payload.name);
   const [description, setDescription] = useState(payload.description ?? "");
   const [category, setCategory] = useState(payload.category ?? "");
+  const [icon, setIcon] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<Candidate[] | null>(null);
   const [chosen, setChosen] = useState<Candidate | null>(null);
   const [loadingCandidates, setLoadingCandidates] = useState(false);
@@ -58,9 +60,10 @@ export function EditMirrorDialog({ payload, onSaved, onClose, onError, knownCate
         url: url.trim(),
         title: title.trim(),
         description: description.trim(),
-        category: category.trim() || null,
+        category: category.trim(),
         asset_name: chosen?.asset_name ?? null,
         extract_file: chosen?.member_name ?? null,
+        icon,
       });
       onSaved(saved);
     } catch (err) {
@@ -82,14 +85,22 @@ export function EditMirrorDialog({ payload, onSaved, onClose, onError, knownCate
       onClick={onClose}
     >
       <form
-        className="card w-full max-w-md p-6"
+        className="card max-h-full w-full max-w-md overflow-y-auto p-6"
         onClick={(e) => e.stopPropagation()}
         onSubmit={handleSubmit}
       >
         <div className="mb-5 flex items-center justify-between">
-          <h2 className="font-display text-lg font-semibold text-ink">
-            Edit {payload.name}
-          </h2>
+          <div>
+            <h2 className="font-display text-lg font-semibold text-ink">
+              Edit {payload.title ?? payload.name}
+            </h2>
+            <p
+              className="font-mono text-xs text-faint"
+              title="Permanent identifier. Payload Manager uses it to recognise installed copies, so it never changes."
+            >
+              ID: {payload.name}
+            </p>
+          </div>
           <button
             type="button"
             className="btn btn-ghost h-9 w-9 !px-0"
@@ -164,6 +175,16 @@ export function EditMirrorDialog({ payload, onSaved, onClose, onError, knownCate
               ))}
             </datalist>
           </div>
+
+          <IconPicker
+            id="edit-mirror-icon"
+            value={icon}
+            onChange={setIcon}
+            onError={onError}
+            current={payload.icon}
+            name={title || payload.name}
+            disabled={submitting}
+          />
 
           {candidates ? (
             <CandidatePicker

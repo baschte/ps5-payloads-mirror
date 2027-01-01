@@ -18,3 +18,4 @@ scheduler_config.json
 
 # Hidden mirrors (local-only; never published) — see mirror_core.HIDDEN_JSON_FILE
 hidden_payloads.json
+hidden_icons.json

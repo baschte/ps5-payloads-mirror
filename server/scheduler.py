@@ -30,12 +30,20 @@ def _iso(dt: datetime | None) -> str | None:
     return dt.isoformat() if dt else None
 
 
-def _run_update_locked() -> str:
-    """Run a full update under the shared data lock. Returns a short summary."""
+def _run_update_locked() -> tuple[str, list[dict]]:
+    """Run a full update under the shared data lock. Returns a short summary
+    and the mirrors that need attention as ``{"name", "message"}``."""
     with mirror_core.DATA_LOCK:
         results = mirror_core.update_all()
     changed = sum(1 for r in results if r.get("updated"))
-    return f"{changed} of {len(results)} payloads updated"
+    attention = [
+        {"name": r["name"], "message": r["message"]}
+        for r in results if r.get("status") == "attention"
+    ]
+    summary = f"{changed} of {len(results)} payloads updated"
+    if attention:
+        summary += f", {len(attention)} need{'s' if len(attention) == 1 else ''} attention"
+    return summary, attention
 
 
 class Scheduler:
@@ -45,6 +53,8 @@ class Scheduler:
         self.last_run: datetime | None = None
         self.next_run: datetime | None = None
         self.last_summary: str | None = None
+        # Not persisted: the next run recreates it.
+        self.attention: list[dict] = []
         self.is_running: bool = False
 
         self._task: asyncio.Task | None = None
@@ -80,6 +90,7 @@ class Scheduler:
             "last_run": _iso(self.last_run),
             "next_run": _iso(self.next_run) if self.enabled else None,
             "last_summary": self.last_summary,
+            "attention": self.attention,
         }
 
     def _schedule_next(self) -> None:
@@ -119,7 +130,7 @@ class Scheduler:
             return
         self.is_running = True
         try:
-            self.last_summary = await asyncio.to_thread(_run_update_locked)
+            self.last_summary, self.attention = await asyncio.to_thread(_run_update_locked)
             self.last_run = _now()
         except Exception as e:  # never let the loop die on a single failure
             self.last_summary = f"Update failed: {e}"

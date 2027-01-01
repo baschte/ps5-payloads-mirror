@@ -20,8 +20,8 @@ This project is a **fork/continuation** of [itsPLK/ps5-payloads-mirror](https://
 
 ## What this project does
 
-- Downloads PS5 payloads from GitHub/Git releases and mirrors them as its own release assets.
-- Maintains a `payloads.json` with name, version, description, source, and download link.
+- Downloads PS5 payloads from GitHub/Git releases (directly or from `.zip`/`.rar` archives) and mirrors them as its own release assets.
+- Maintains a `payloads.json` in the [custom repository format](https://github.com/itsPLK/ps5-payload-manager/blob/main/CUSTOM_REPOSITORIES.md) of PS5 Payload Manager, including titles, descriptions and icons.
 - Provides a **web UI** to add, edit, reorder, hide, and manually update payloads.
 - Updates payloads automatically via an internal scheduler or a GitHub Action.
 - Can optionally commit and push changes back to GitHub automatically ("Publish to GitHub").
@@ -31,17 +31,19 @@ This project is a **fork/continuation** of [itsPLK/ps5-payloads-mirror](https://
 | Part | Technology | Purpose |
 | --- | --- | --- |
 | `mirror_core.py` | Python | Core logic: downloads, versioning, JSON maintenance, locking |
+| `mirror_icons.py` | Python (Pillow) | Scales and converts icons to Payload Manager's limits |
 | `server/` | FastAPI | Backend API + serving the frontend |
 | `web/` | React + TypeScript + Vite + Tailwind v4 | Web UI for managing mirrors |
 | `add_payload.py` | Python CLI | Interactively add a new payload |
 | `update_payloads.py` | Python CLI | Update all payloads (also used by the GitHub Action) |
+| `tests/` | Python `unittest` | Backend tests, run with `python -m unittest` |
 | `openspec/` | Spec-Driven Development | Structured change process for new features |
 
 Detailed API reference and architecture description: see [WEBUI.md](WEBUI.md).
 
 ## Local setup
 
-**Requirements:** Python ≥ 3.10, Node.js ≥ 20, `git`, optionally the [`gh` CLI](https://cli.github.com/) for release metadata.
+**Requirements:** Python ≥ 3.10, Node.js ≥ 20, `git`, optionally the [`gh` CLI](https://cli.github.com/) for release metadata. Sources that ship `.rar` files also need `bsdtar` (included in macOS; `libarchive-tools` on Debian/Ubuntu; already in the Docker image).
 
 ```bash
 git clone <repo-url>
@@ -102,7 +104,7 @@ All four Git variables must be set for the "Publish to GitHub" workflow to work.
 
 ## Working with the mirror
 
-**Via the web UI** (recommended): add a payload by GitHub release URL, pick the right file if a release contains multiple `.elf` files, adjust title/visibility/order, trigger a manual update, configure the update scheduler (default: every 4h, adjustable 1–24h).
+**Via the web UI** (recommended): add a payload by GitHub release URL, pick the right file if a release contains several, set a title, description, category and image (upload or URL), adjust visibility/order, trigger a manual update, configure the update scheduler (default: every 4h, adjustable 1–24h).
 
 **Via the CLI:**
 
@@ -113,6 +115,14 @@ python add_payload.py
 # Update all payloads (fetches new releases, updates README + payloads.json)
 python update_payloads.py
 ```
+
+### Using it in Payload Manager
+
+Add the direct URL of your `payloads.json` under **Settings → Manage Sources**, e.g.
+`https://raw.githubusercontent.com/baschte/ps5-payloads-mirror/main/payloads.json`.
+Icons are loaded from `icons.json` next to it.
+
+How updates recognise renamed files, and details on the feed and icons, are described in [WEBUI.md](WEBUI.md).
 
 The full API reference (routes, scheduler, Git endpoints) is in [WEBUI.md](WEBUI.md).
 
@@ -142,27 +152,27 @@ The workflow [`.github/workflows/update_mirror.yml`](.github/workflows/update_mi
 - on every push to `main`,
 - manually via `workflow_dispatch`.
 
-It calls `update_payloads.py`, uploads new assets as GitHub release files (`gh release upload --clobber`), and automatically commits and pushes changes to `payloads.json` and `README.md`.
+It calls `update_payloads.py`, uploads new assets as GitHub release files (`gh release upload --clobber`), and automatically commits and pushes changes to `payloads.json`, `icons.json` and `README.md`.
 
 ## Available payloads
 
 <!-- PAYLOADS_START -->
 | Payload | Version | Description | Last Updated | Source | Download |
 | --- | --- | --- | --- | --- | --- |
-| **cheatrunner** | `v0.18.2` | CheatRunner is a PS5 web launcher and cheat trainer for already-jailbroken PS5 consoles. | `2026-12-27` | [Source](https://github.com/notmaj0r/CheatRunner/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/cheatrunner_v0.18.2.elf) |
+| **CheatRunner** | `v0.18.2` | CheatRunner is a PS5 web launcher and cheat trainer for already-jailbroken PS5 consoles. | `2026-12-27` | [Source](https://github.com/notmaj0r/CheatRunner/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/cheatrunner_v0.18.2.elf) |
 | **ps5-app-dumper** | `v2.10` | A small utility to dump PS5 application files from the console's pfsmnt to a connected USB storage device. | `2026-10-03` | [Source](https://github.com/EchoStretch/ps5-app-dumper/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/ps5-app-dumper_v2.10.elf) |
 | **garlic-savemgr** | `v2.0.2` | PS5 save decrypt/encrypt/browse with embedded web UI. | `2026-11-27` | [Source](https://git.etawen.dev/earthonion/garlic-savemgr/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/garlic-savemgr_v2.0.2.elf) |
-| **shadowmountplus** | `1.7beta1` | A fully automated, background 'Auto-Mounter' payload for Jailbroken PlayStation 5 consoles. | `2026-09-20` | [Source](https://github.com/drakmor/ShadowMountPlus/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/shadowmountplus_1.7beta1.elf) |
-| **ps5debug-ng** | `1.3.4` | PS5 debugger payload - userland TCP wire-protocol server hosted inside SceShellCore. | `2026-12-25` | [Source](https://github.com/OpenSourcereR-dev/ps5debug-NG/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/ps5debug-ng_1.3.4.elf) |
+| **ShadowMountPlus** | `1.7beta1` | A fully automated, background 'Auto-Mounter' payload for Jailbroken PlayStation 5 consoles. | `2026-09-20` | [Source](https://github.com/drakmor/ShadowMountPlus/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/shadowmountplus_1.7beta1.elf) |
+| **ps5debug-NG** | `1.3.4` | PS5 debugger payload - userland TCP wire-protocol server hosted inside SceShellCore. | `2026-12-25` | [Source](https://github.com/OpenSourcereR-dev/ps5debug-NG/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/ps5debug-ng_1.3.4.elf) |
 | **onionHEN** | `v1.1.0` | An all-in-one HEN and Toolbox for PlayStation 5 | `2026-12-29` | [Source](https://github.com/aydencharles/onionHEN/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/onionHEN_v1.1.0.elf) |
-| **prospero-manager** | `v1.2.2` | A Web-Based All-In-One homebrew manager for your PlayStation 5! | `2026-12-27` | [Source](https://github.com/notmaj0r/ProsperoMgr/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/prospero-manager_v1.2.2.elf) |
-| **ps5-discord-ng** | `1.0.7` | Discord Game Base voice chat and native Go Live streaming | `2026-12-25` | [Source](https://github.com/geodox/ps5-discord-ng/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/ps5-discord-ng_1.0.7.elf) |
-| **kstuff-ng-14-xx** | `v1.06` | No description provided. | `2026-12-26` | [Source](https://github.com/EchoStretch/kstuff-ng/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/kstuff-ng-14-xx_v1.06.elf) |
-| **kstuff-ng** | `v1.06` | No description provided. | `2026-12-26` | [Source](https://github.com/EchoStretch/kstuff-ng/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/kstuff-ng_v1.06.elf) |
-| **openleonidamenu** | `v0.8.1-menu` | Modmenu for GTA VI | `2026-12-31` | [Source](https://github.com/jamesst20/OpenLeonidaMenu/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/openleonidamenu_v0.8.1-menu.elf) |
-| **elnino-autoloader** | `elnino-v1.0.8` | No description provided. | `2026-12-31` | [Source](https://github.com/eymenhuda/elnino-autoloader/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/elnino-autoloader_elnino-v1.0.8.elf) |
-| **kstuff-ng-pharaoh2k** | `v1.06-p2k.5` | Next-generation PS5 kstuff by EchoStretch and the community | `2027-01-01` | [Source](https://github.com/Pharaoh2k/kstuff-ng-p2k/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/kstuff-ng-pharaoh2k_v1.06-p2k.5.elf) |
-| **gtavi-fgng** | `v1.0.1` | No description provided. | `2026-12-31` | [Source](https://github.com/Swordpdf/ps5-fgng/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/gtavi-fgng_v1.0.1.elf) |
+| **Prospero Manager** | `v1.2.2` | A Web-Based All-In-One homebrew manager for your PlayStation 5! | `2026-12-27` | [Source](https://github.com/notmaj0r/ProsperoMgr/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/prospero-manager_v1.2.2.elf) |
+| **PS5 Discord NG** | `1.0.7` | Discord Game Base voice chat and native Go Live streaming | `2026-12-25` | [Source](https://github.com/geodox/ps5-discord-ng/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/ps5-discord-ng_1.0.7.elf) |
+| **Kstuff NG - 14.xx** | `v1.06` | No description provided. | `2026-12-26` | [Source](https://github.com/EchoStretch/kstuff-ng/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/kstuff-ng-14-xx_v1.06.elf) |
+| **Kstuff NG** | `v1.06` | No description provided. | `2026-12-26` | [Source](https://github.com/EchoStretch/kstuff-ng/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/kstuff-ng_v1.06.elf) |
+| **OpenLeonidaMenu** | `v0.8.1-menu` | Modmenu for GTA VI | `2026-12-31` | [Source](https://github.com/jamesst20/OpenLeonidaMenu/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/openleonidamenu_v0.8.1-menu.elf) |
+| **Elnino Autoloader** | `elnino-v1.0.8` | No description provided. | `2026-12-31` | [Source](https://github.com/eymenhuda/elnino-autoloader/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/elnino-autoloader_elnino-v1.0.8.elf) |
+| **Kstuff NG Pharaoh2k** | `v1.06-p2k.5` | Next-generation PS5 kstuff by EchoStretch and the community | `2027-01-01` | [Source](https://github.com/Pharaoh2k/kstuff-ng-p2k/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/kstuff-ng-pharaoh2k_v1.06-p2k.5.elf) |
+| **GTAVI FGNG** | `v1.0.1` | No description provided. | `2026-12-31` | [Source](https://github.com/Swordpdf/ps5-fgng/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/gtavi-fgng_v1.0.1.elf) |
 <!-- PAYLOADS_END -->
 
 ## Support & Suggestions

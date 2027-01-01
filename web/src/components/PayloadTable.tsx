@@ -14,8 +14,7 @@ interface PayloadTableProps {
   onUpdated: (
     payload: Payload,
     message: string,
-    changed: boolean,
-    previousName?: string,
+    kind: "success" | "info" | "error",
   ) => void;
   onRemoved: (name: string) => void;
   onError: (message: string) => void;

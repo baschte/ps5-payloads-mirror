@@ -168,13 +168,12 @@ export function App() {
     function handleUpdated(
         item: Payload,
         message: string,
-        changed: boolean,
-        previousName?: string,
+        kind: 'success' | 'info' | 'error',
     ) {
         setPayloads((prev) =>
-            prev.map((p) => (p.name === (previousName ?? item.name) ? item : p))
+            prev.map((p) => (p.name === item.name ? item : p))
         );
-        notify(changed ? 'success' : 'info', message);
+        notify(kind, message);
     }
 
     function handleRemoved(name: string) {
@@ -188,6 +187,15 @@ export function App() {
             const results = await updateAll();
             const changed = results.filter((r) => r.updated).length;
             setPayloads(await listPayloads());
+            const attention = results.filter((r) => r.status === 'attention');
+            if (attention.length > 0) {
+                notify(
+                    'error',
+                    `Updated ${changed} of ${results.length} mirrors. Needs attention: ` +
+                        attention.map((r) => `${r.name} (${r.message})`).join(' ')
+                );
+                return;
+            }
             notify(
                 changed > 0 ? 'success' : 'info',
                 changed > 0

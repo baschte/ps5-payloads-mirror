@@ -2,6 +2,7 @@ import { useState } from "react";
 import { deletePayload, updatePayload } from "../api";
 import type { Payload } from "../types";
 import { EditMirrorDialog } from "./EditMirrorDialog";
+import { PayloadIcon } from "./PayloadIcon";
 import {
   IconExternal,
   IconEye,
@@ -11,6 +12,12 @@ import {
   IconSync,
   IconTrash,
 } from "./icons";
+
+const UPDATE_TOAST = {
+  updated: "success",
+  current: "info",
+  attention: "error",
+} as const;
 
 interface PayloadRowProps {
   payload: Payload;
@@ -22,8 +29,7 @@ interface PayloadRowProps {
   onUpdated: (
     payload: Payload,
     message: string,
-    changed: boolean,
-    previousName?: string,
+    kind: "success" | "info" | "error",
   ) => void;
   onRemoved: (name: string) => void;
   onError: (message: string) => void;
@@ -44,6 +50,7 @@ export function PayloadRow({
   onReorder,
   onToggleHidden,
 }: PayloadRowProps) {
+  const displayName = payload.title ?? payload.name;
   const [action, setAction] = useState<"update" | "remove" | null>(null);
   const [editing, setEditing] = useState(false);
   // Transient, purely visual drag state — local to this row, never lifted.
@@ -55,7 +62,7 @@ export function PayloadRow({
     setAction("update");
     try {
       const res = await updatePayload(payload.name);
-      onUpdated(res.item, `${payload.name}: ${res.message}`, res.updated);
+      onUpdated(res.item, `${displayName}: ${res.message}`, UPDATE_TOAST[res.status]);
     } catch (err) {
       onError(err instanceof Error ? err.message : "Update failed.");
     } finally {
@@ -132,20 +139,25 @@ export function PayloadRow({
         <IconGrip className="h-4 w-4" />
       </td>
       <td className="px-5 py-4 align-top">
-        <div className="flex items-center gap-2">
-          <span className="font-semibold text-ink">{payload.title ?? payload.name}</span>
-          {payload.hidden && (
-            <span className="chip bg-paper text-faint">Hidden</span>
-          )}
-          {payload.category && (
-            <span className="chip bg-paper text-faint">{payload.category}</span>
-          )}
-        </div>
-        {payload.description && (
-          <div className="mt-0.5 line-clamp-2 max-w-[44ch] text-xs leading-relaxed text-muted">
-            {payload.description}
+        <div className="flex items-start gap-3">
+          <PayloadIcon src={payload.icon} name={displayName} />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="font-semibold text-ink">{displayName}</span>
+              {payload.hidden && (
+                <span className="chip bg-paper text-faint">Hidden</span>
+              )}
+              {payload.category && (
+                <span className="chip bg-paper text-faint">{payload.category}</span>
+              )}
+            </div>
+            {payload.description && (
+              <div className="mt-0.5 line-clamp-2 max-w-[44ch] text-xs leading-relaxed text-muted">
+                {payload.description}
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </td>
       <td className="px-4 py-4 align-top">
         <span className="inline-flex rounded-md bg-paper px-2 py-1 font-mono text-xs text-ink ring-1 ring-line-strong">
@@ -224,7 +236,7 @@ export function PayloadRow({
           onError={onError}
           onSaved={(saved) => {
             setEditing(false);
-            onUpdated(saved, `${payload.name}: mirror updated.`, true, payload.name);
+            onUpdated(saved, `${saved.title ?? saved.name}: mirror updated.`, "success");
           }}
         />
       )}

@@ -127,6 +127,7 @@ export function addPayload(body: {
   category?: string | null;
   asset_name?: string | null;
   extract_file?: string | null;
+  icon?: string | null;
 }): Promise<Payload> {
   return request<Payload>("/api/payloads", {
     method: "POST",

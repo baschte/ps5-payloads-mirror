@@ -15,8 +15,9 @@ WORKDIR /app
 # - git: for the "Publish to GitHub" feature (commit + push the data files).
 # - gh CLI: to query github.com release metadata (non-GitHub hosts such as
 #   Gitea are reached directly over HTTPS and need no extra tooling).
+# - libarchive-tools: provides bsdtar, used to unpack .rar release assets.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl ca-certificates git \
+    && apt-get install -y --no-install-recommends curl ca-certificates git libarchive-tools \
     && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
        -o /usr/share/keyrings/githubcli-archive-keyring.gpg \
     && echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
@@ -30,10 +31,10 @@ RUN apt-get update \
 
 # Install the Python runtime dependencies (kept in sync with pyproject.toml).
 # Installed before the app code so this layer stays cached across code changes.
-RUN pip install --no-cache-dir "fastapi[standard]>=0.115.0" "PyJWT>=2.8.0"
+RUN pip install --no-cache-dir "fastapi[standard]>=0.115.0" "PyJWT>=2.8.0" "Pillow>=10.0"
 
 # Application code + data.
-COPY mirror_core.py add_payload.py update_payloads.py ./
+COPY mirror_core.py mirror_icons.py add_payload.py update_payloads.py ./
 COPY server/ ./server/
 COPY payloads.json README.md ./
 

@@ -1,4 +1,4 @@
-"""Commit & push the mirror data (payloads.json + README.md) to GitHub.
+"""Commit & push the mirror data (payloads.json, icons.json, README.md) to GitHub.
 
 Enabled only when all four env vars are set:
   GIT_USERNAME, GIT_PASSWORD, GIT_AUTHOR_NAME, GIT_AUTHOR_EMAIL
@@ -24,10 +24,10 @@ GIT_PASSWORD = os.environ.get("GIT_PASSWORD", "")
 GIT_AUTHOR_NAME = os.environ.get("GIT_AUTHOR_NAME", "")
 GIT_AUTHOR_EMAIL = os.environ.get("GIT_AUTHOR_EMAIL", "")
 
-# Do NOT add mirror_core.HIDDEN_JSON_FILE ("hidden_payloads.json") here. Hidden
-# mirrors are deliberately local-only and must never be staged, committed, or
+# Do NOT add mirror_core.HIDDEN_JSON_FILE ("hidden_payloads.json") or
+# HIDDEN_ICONS_FILE ("hidden_icons.json") here. Hidden mirrors are deliberately local-only and must never be staged, committed, or
 # pushed — that's the entire point of the hidden/visibility feature.
-COMMIT_FILES = ["payloads.json", "README.md"]
+COMMIT_FILES = ["payloads.json", "icons.json", "README.md"]
 COMMIT_MESSAGE = "Update payloads metadata via web UI"
 
 # Credential helper: git runs the `!...` value via a shell, which expands the
@@ -60,8 +60,13 @@ def push_enabled() -> bool:
     return _env_configured() and _git_available() and is_repo()
 
 
+def _existing_files() -> list[str]:
+    """COMMIT_FILES present on disk; icons.json only exists once an icon is set."""
+    return [f for f in COMMIT_FILES if (mirror_core.BASE_DIR / f).exists()]
+
+
 def has_changes() -> bool:
-    """True if payloads.json / README.md have uncommitted changes to publish."""
+    """True if any of COMMIT_FILES has uncommitted changes to publish."""
     if not (_git_available() and is_repo()):
         return False
     res = _run(["status", "--porcelain", "--"] + COMMIT_FILES)
@@ -133,7 +138,7 @@ def commit_and_push() -> dict:
     branch = _current_branch()
     remote = _https_remote()
 
-    add = _run(["add", "--"] + COMMIT_FILES)
+    add = _run(["add", "--"] + _existing_files())
     if add.returncode != 0:
         raise GitError(_sanitize(add.stderr) or "git add failed.")
 
@@ -149,8 +154,7 @@ def commit_and_push() -> dict:
     if commit.returncode != 0:
         raise GitError(_sanitize(commit.stderr) or "git commit failed.")
 
-    # MUST rebase onto the latest remote before pushing. payloads.json and
-    # README.md are generated artifacts, and a parallel writer (the daily
+    # MUST rebase onto the latest remote before pushing. The data files are generated artifacts, and a parallel writer (the daily
     # GitHub Action) commits the same files — so a plain rebase would conflict.
     # "-X theirs" auto-resolves in favour of the commit being replayed (our
     # current UI state wins), which is the intended "publish my state" behaviour.

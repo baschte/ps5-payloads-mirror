@@ -17,11 +17,14 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import urllib.error
 import urllib.request
 import zipfile
+import zlib
+from contextlib import contextmanager
 from pathlib import Path
 
 # Serializes read-modify-write operations on payloads.json so that a scheduled
@@ -46,6 +49,11 @@ JSON_FILE = BASE_DIR / "payloads.json"
 # pushed by server/git_ops.py — see that module's COMMIT_FILES for why it must
 # stay excluded.
 HIDDEN_JSON_FILE = BASE_DIR / "hidden_payloads.json"
+# Published icon catalog (referenced by payloads.json) and its local-only
+# counterpart for icons used solely by hidden mirrors. The latter must never be
+# committed either.
+ICONS_FILE = BASE_DIR / "icons.json"
+HIDDEN_ICONS_FILE = BASE_DIR / "hidden_icons.json"
 PAYLOADS_DIR = BASE_DIR / "payloads"
 README_FILE = BASE_DIR / "README.md"
 BASE_URL = "https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror"
@@ -59,10 +67,23 @@ MIRROR_REPO = "ps5-payloads-mirror"
 # and you never have to re-enter it.
 DEFAULT_TITLE = os.environ.get("MIRROR_TITLE") or "PS5 Payloads Mirror"
 
+ARCHIVE_EXTS = (".zip", ".rar")
+PAYLOAD_EXTS = (".elf", ".bin")
+# Payload Manager refuses larger downloads, so there is no point extracting more.
+MAX_MEMBER_BYTES = 512 * 1024 * 1024
+ARCHIVE_TIMEOUT_SECONDS = 120
+# Without a limit, one hanging server would block every operation behind DATA_LOCK.
+NETWORK_TIMEOUT_SECONDS = 60
+
+# How many recent releases to search when the latest one lacks a mirror's file,
+# and how many archives to download at most while doing so.
+RELEASE_SEARCH_LIMIT = 30
+ARCHIVE_SEARCH_LIMIT = 3
+
 FIELD_ORDER = [
-    "name", "filename", "url", "source", "source_direct",
+    "id", "name", "filename", "url", "source", "source_direct",
     "asset_pattern", "extract_file", "description", "category",
-    "last_update", "version", "checksum", "sort_order", "hidden",
+    "last_update", "version", "checksum", "icon_key", "sort_order", "hidden",
 ]
 
 
@@ -152,6 +173,31 @@ def _newest_release(releases):
     return None
 
 
+def _fetch_release_api(domain, owner, repo, path, limit_param=None):
+    """GET a release API path on github.com (via gh) or a Gitea host.
+
+    Returns the parsed JSON, or ``None`` if the host has no such resource.
+    """
+    if domain == "github.com":
+        query = f"?per_page={limit_param}" if limit_param else ""
+        result = subprocess.run(
+            ["gh", "api", f"repos/{owner}/{repo}/{path}{query}"],
+            capture_output=True, text=True, timeout=NETWORK_TIMEOUT_SECONDS,
+        )
+        return json.loads(result.stdout) if result.returncode == 0 else None
+
+    query = f"?limit={limit_param}" if limit_param else ""
+    url = f"https://{domain}/api/v1/repos/{owner}/{repo}/{path}{query}"
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=NETWORK_TIMEOUT_SECONDS) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+
+
 def get_latest_release(domain, owner, repo):
     """Fetch the latest release JSON for github.com (via gh) or a Gitea host.
 
@@ -159,37 +205,31 @@ def get_latest_release(domain, owner, repo):
     publishes pre-releases), falls back to the newest non-draft release.
     """
     try:
-        if domain == "github.com":
-            latest = subprocess.run(
-                ["gh", "api", f"repos/{owner}/{repo}/releases/latest"],
-                capture_output=True, text=True,
-            )
-            if latest.returncode == 0:
-                return json.loads(latest.stdout)
-            # No stable release → fall back to the newest non-draft (incl. pre-release).
-            listing = subprocess.run(
-                ["gh", "api", f"repos/{owner}/{repo}/releases"],
-                capture_output=True, text=True,
-            )
-            if listing.returncode == 0:
-                return _newest_release(json.loads(listing.stdout))
-            return None
-
-        def _get(path):
-            url = f"https://{domain}/api/v1/repos/{owner}/{repo}/{path}"
-            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-            with urllib.request.urlopen(req) as response:
-                return json.loads(response.read().decode("utf-8"))
-
-        try:
-            return _get("releases/latest")
-        except urllib.error.HTTPError as e:
-            if e.code != 404:
-                raise
-            return _newest_release(_get("releases"))
+        latest = _fetch_release_api(domain, owner, repo, "releases/latest")
+        if latest:
+            return latest
+        return _newest_release(_fetch_release_api(domain, owner, repo, "releases") or [])
     except Exception as e:
         print(f"Error fetching {domain}/{owner}/{repo}: {e}")
         return None
+
+
+def list_recent_releases(domain, owner, repo):
+    """Recent non-draft releases, newest first.
+
+    Pre-releases are only included when there is no stable release, matching
+    :func:`get_latest_release`.
+    """
+    try:
+        releases = _fetch_release_api(
+            domain, owner, repo, "releases", limit_param=RELEASE_SEARCH_LIMIT
+        ) or []
+    except Exception as e:
+        print(f"Error fetching releases of {domain}/{owner}/{repo}: {e}")
+        return []
+    releases = [r for r in releases if not r.get("draft")]
+    stable = [r for r in releases if not r.get("prerelease")]
+    return sorted(stable or releases, key=lambda r: r.get("published_at") or "", reverse=True)
 
 
 def download_file(url, filename):
@@ -199,7 +239,7 @@ def download_file(url, filename):
     print(f"  Downloading {filename}...")
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req) as response, open(filepath, "wb") as f:
+        with urllib.request.urlopen(req, timeout=NETWORK_TIMEOUT_SECONDS) as response, open(filepath, "wb") as f:
             f.write(response.read())
         return True
     except Exception as e:
@@ -232,9 +272,17 @@ def reorder_item(item):
 # --------------------------------------------------------------------------- #
 # JSON persistence
 #
-# payloads.json shape: {"name": "<collection title>", "payloads": [ ... ]}.
-# Older files were a bare list; load_data() transparently migrates them, and the
-# next save writes the wrapped form.
+# payloads.json is published as-is and follows PS5 Payload Manager's format:
+# {"name": "<collection title>", "icons_url": ..., "payloads": [ ... ]}, where an
+# item's "id" is its permanent identifier and "name" its display name.
+#   https://github.com/itsPLK/ps5-payload-manager/blob/main/CUSTOM_REPOSITORIES.md
+#
+# In memory (and in the API) the same two values are called "name" (identifier)
+# and "title" (display name, None if it equals the identifier). _from_document()
+# and _to_document() are the only places that translate between the two.
+#
+# Older files had no "id", or were a bare list; load_data() transparently
+# migrates them, and the next save writes the current form.
 #
 # hidden_payloads.json holds the same shape, but its "name" is unused — it
 # exists purely as a container for hidden items' "payloads" list, is never
@@ -260,6 +308,68 @@ def _read_json_document(path):
     return None, []
 
 
+def payload_id(text):
+    """Port of Payload Manager's ``slot_slug()``: the id it assigns to an entry
+    that has none. Used for legacy entries so installed copies stay linked."""
+    out = []
+    last_dash = True
+    for byte in (text or "").encode("utf-8"):
+        if len(out) >= 127:
+            break
+        c = chr(byte)
+        if byte < 128 and c.isalnum():
+            out.append(c.lower())
+            last_dash = False
+        elif c in "._" and out and out[-1] != ".":
+            out.append(c)
+            last_dash = False
+        elif not last_dash:
+            out.append("-")
+            last_dash = True
+    while out and out[-1] in "-._":
+        out.pop()
+    return "".join(out) or "payload"
+
+
+def _from_document(raw):
+    """Translate a stored item (current or legacy form) to the in-memory form."""
+    item = dict(raw)
+    if "id" in item:
+        name = item.pop("id")
+        display = item.get("name")
+    else:
+        name = payload_id(item.get("name"))
+        display = item.get("title") or item.get("name")
+    item["name"] = name
+    item["title"] = display if display and display != name else None
+    return item
+
+
+def _to_document(item):
+    """Translate an in-memory item to the stored/published form."""
+    doc = {k: v for k, v in item.items() if k != "title"}
+    doc["id"] = item["name"]
+    doc["name"] = item.get("title") or item["name"]
+    for key in ("description", "category", "icon_key"):
+        if not doc.get(key):
+            doc.pop(key, None)
+    return reorder_item(doc)
+
+
+def _ensure_unique_names(payloads):
+    """Give any item whose identifier is already taken a numbered one, so a
+    damaged or hand-edited file can't make two mirrors indistinguishable."""
+    seen = set()
+    for item in payloads:
+        base, n = item["name"], 2
+        while item["name"] in seen:
+            item["name"] = f"{base}-{n}"
+            n += 1
+        if item["name"] != base:
+            print(f"Duplicate payload id {base!r}; using {item['name']!r}.")
+        seen.add(item["name"])
+
+
 def _backfill_sort_order(payloads):
     """Assign a ``sort_order`` to any item missing one, based on its current
     position, so pre-existing data keeps its prior visual order as the
@@ -282,12 +392,15 @@ def load_data():
     visible_name, visible = _read_json_document(JSON_FILE)
     _, hidden = _read_json_document(HIDDEN_JSON_FILE)
 
+    visible = [_from_document(p) for p in visible]
+    hidden = [_from_document(p) for p in hidden]
     for item in visible:
         item.setdefault("hidden", False)
     for item in hidden:
         item["hidden"] = True
 
     payloads = visible + hidden
+    _ensure_unique_names(payloads)
     _backfill_sort_order(payloads)
     payloads.sort(key=lambda x: x["sort_order"])
 
@@ -304,15 +417,45 @@ def get_title():
     return load_data()["name"]
 
 
-def _write_json_document(path, name, payloads):
-    """Atomically persist ``{"name": name, "payloads": payloads}`` to ``path``.
+def _read_icons(path):
+    try:
+        with open(path, "r") as f:
+            return json.load(f).get("icons") or {}
+    except FileNotFoundError:
+        return {}
+
+
+def load_icons():
+    """All known icons (published and local-only) as ``{icon_key: data URI}``."""
+    return {**_read_icons(HIDDEN_ICONS_FILE), **_read_icons(ICONS_FILE)}
+
+
+def _write_icons(visible, hidden, new_icons):
+    """Persist exactly the icons still referenced, keeping those used only by
+    hidden mirrors out of the published file. Returns whether any are published.
+    """
+    known = {**load_icons(), **(new_icons or {})}
+    visible_keys = {p["icon_key"] for p in visible if p.get("icon_key")}
+    hidden_keys = {p["icon_key"] for p in hidden if p.get("icon_key")} - visible_keys
+    for key in sorted((visible_keys | hidden_keys) - known.keys()):
+        print(f"Icon data for key {key} is missing.")
+
+    for path, keys in ((ICONS_FILE, visible_keys), (HIDDEN_ICONS_FILE, hidden_keys)):
+        icons = {k: known[k] for k in sorted(keys) if k in known}
+        if icons != _read_icons(path):
+            _write_json_document(path, {"icons": icons})
+    return any(k in known for k in visible_keys)
+
+
+def _write_json_document(path, document):
+    """Atomically persist ``document`` as JSON to ``path``.
 
     Prefers an atomic write (temp file + ``os.replace``) so a concurrent reader
     never sees a half-written file. When the target is a Docker bind-mounted
     *file*, renaming onto it fails (``EBUSY``/``EXDEV`` — it's a mount point), so
     we fall back to an in-place write.
     """
-    data = json.dumps({"name": name, "payloads": payloads}, indent=2)
+    data = json.dumps(document, indent=2)
 
     fd, tmp_path = tempfile.mkstemp(dir=str(BASE_DIR), suffix=".json.tmp")
     try:
@@ -329,9 +472,9 @@ def _write_json_document(path, name, payloads):
             os.remove(tmp_path)
 
 
-def _write_data(name, payloads):
-    """Sort, reorder, split by ``hidden`` and persist both documents, then
-    regenerate the README from the visible subset. Writers are serialized by
+def _write_data(name, payloads, new_icons=None):
+    """Sort, reorder, split by ``hidden`` and persist both documents and their
+    icons (``new_icons`` adds ``{icon_key: data URI}`` entries), then regenerate the README from the visible subset. Writers are serialized by
     ``DATA_LOCK``.
     """
     payloads.sort(key=lambda x: x.get("sort_order", 0))
@@ -340,8 +483,16 @@ def _write_data(name, payloads):
     visible = [p for p in payloads if not p.get("hidden")]
     hidden = [p for p in payloads if p.get("hidden")]
 
-    _write_json_document(JSON_FILE, name, visible)
-    _write_json_document(HIDDEN_JSON_FILE, name, hidden)
+    # Icons first, so the catalog never references one that isn't there yet.
+    has_icons = _write_icons(visible, hidden, new_icons)
+    document = {"name": name}
+    if has_icons:
+        document["icons_url"] = ICONS_FILE.name
+    document["payloads"] = [_to_document(p) for p in visible]
+    _write_json_document(JSON_FILE, document)
+    _write_json_document(
+        HIDDEN_JSON_FILE, {"name": name, "payloads": [_to_document(p) for p in hidden]}
+    )
 
     update_readme()
     for hook in _POST_WRITE_HOOKS:
@@ -353,9 +504,9 @@ def _write_data(name, payloads):
     return payloads
 
 
-def save_payloads(payloads):
+def save_payloads(payloads, new_icons=None):
     """Persist the payload list, preserving the current collection title."""
-    return _write_data(get_title(), payloads)
+    return _write_data(get_title(), payloads, new_icons)
 
 
 def set_title(name):
@@ -383,7 +534,7 @@ def update_readme():
         "| --- | --- | --- | --- | --- | --- |",
     ]
     for item in payloads:
-        name = item.get("name", "Unknown")
+        name = item.get("title") or item.get("name", "Unknown")
         version = item.get("version", "Unknown")
         description = item.get("description") or "No description provided."
         last_update = item.get("last_update", "Unknown")
@@ -442,7 +593,7 @@ def get_mirror_assets():
     """Names of assets currently attached to the published mirror release."""
     try:
         cmd = ["gh", "api", f"repos/{MIRROR_OWNER}/{MIRROR_REPO}/releases/tags/payloads-mirror"]
-        result = subprocess.run(cmd, capture_output=True, text=True)
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=NETWORK_TIMEOUT_SECONDS)
         if result.returncode == 0:
             release_info = json.loads(result.stdout)
             return {asset["name"] for asset in release_info.get("assets", [])}
@@ -483,87 +634,175 @@ def cleanup_release_assets():
 # --------------------------------------------------------------------------- #
 # Asset selection
 # --------------------------------------------------------------------------- #
-def _extract_zip_member(gh_url, filename, extract_file):
-    """Download a ZIP from ``gh_url`` and extract one .elf member to PAYLOADS_DIR.
+def _is_archive(name):
+    return name.lower().endswith(ARCHIVE_EXTS)
 
-    Returns the chosen ``extract_file``. Raises :class:`ZipExtractNeeded` when
-    the member is ambiguous, or :class:`MirrorError` on other failures.
+
+@contextmanager
+def _downloaded_archive(asset):
+    """Download an archive asset to a temporary file and yield its path."""
+    with tempfile.NamedTemporaryFile(delete=False) as tmp_file:
+        tmp_path = tmp_file.name
+    try:
+        req = urllib.request.Request(
+            asset["browser_download_url"], headers={"User-Agent": "Mozilla/5.0"}
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=NETWORK_TIMEOUT_SECONDS) as response, open(tmp_path, "wb") as f:
+                shutil.copyfileobj(response, f)
+        except OSError as e:
+            raise MirrorError(f"Could not download {asset['name']}: {e}") from e
+        yield tmp_path
+    finally:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
+
+
+def _start_bsdtar(args):
+    # bsdtar needs a UTF-8 locale to print non-ASCII member names unescaped.
+    locale = "en_US.UTF-8" if sys.platform == "darwin" else "C.UTF-8"
+    try:
+        return subprocess.Popen(
+            ["bsdtar", *args], stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            env={**os.environ, "LC_ALL": locale},
+        )
+    except FileNotFoundError as e:
+        raise MirrorError(
+            "RAR support needs the 'bsdtar' command (Debian/Ubuntu: libarchive-tools)."
+        ) from e
+
+
+def _read_members(path, archive_name):
+    """All member names of the ZIP/RAR archive at ``path``."""
+    error = MirrorError(f"Could not read {archive_name}: damaged, encrypted or unsupported.")
+    if archive_name.lower().endswith(".zip"):
+        try:
+            with zipfile.ZipFile(path) as z:
+                return z.namelist()
+        except (OSError, zipfile.BadZipFile) as e:
+            raise error from e
+
+    proc = _start_bsdtar(["-tf", path])
+    try:
+        out, _ = proc.communicate(timeout=ARCHIVE_TIMEOUT_SECONDS)
+    except subprocess.TimeoutExpired as e:
+        proc.kill()
+        proc.communicate()
+        raise error from e
+    if proc.returncode != 0:
+        raise error
+    return out.decode("utf-8", "surrogateescape").splitlines()
+
+
+def _copy_limited(src, dst):
+    written = 0
+    while chunk := src.read(1024 * 1024):
+        written += len(chunk)
+        if written > MAX_MEMBER_BYTES:
+            raise MirrorError("The extracted file is larger than 512 MiB.")
+        dst.write(chunk)
+
+
+def _extract_member(path, archive_name, member, dest):
+    """Extract a single ``member`` of the archive at ``path`` to ``dest``.
+
+    The member is streamed into a file we name ourselves, so paths inside the
+    archive never reach the filesystem. ``dest`` only appears on success.
     """
+    partial = dest.with_name(dest.name + ".part")
+    error = MirrorError(
+        f"Could not extract {member} from {archive_name}: damaged, encrypted or unsupported."
+    )
+    try:
+        with open(partial, "wb") as out:
+            if archive_name.lower().endswith(".zip"):
+                try:
+                    with zipfile.ZipFile(path) as z, z.open(member) as src:
+                        _copy_limited(src, out)
+                except (OSError, RuntimeError, KeyError, NotImplementedError,
+                        zipfile.BadZipFile, zlib.error) as e:
+                    raise error from e
+            else:
+                # bsdtar treats the argument as a glob pattern.
+                pattern = re.sub(r"([\\*?\[\]])", r"\\\1", member)
+                proc = _start_bsdtar(["-xOf", path, "--", pattern])
+                watchdog = threading.Timer(ARCHIVE_TIMEOUT_SECONDS, proc.kill)
+                watchdog.start()
+                try:
+                    _copy_limited(proc.stdout, out)
+                    if proc.wait() != 0:
+                        raise error
+                finally:
+                    watchdog.cancel()
+                    proc.stdout.close()
+                    proc.kill()
+                    proc.wait()
+        os.replace(partial, dest)
+    finally:
+        partial.unlink(missing_ok=True)
+
+
+def _list_archive_payloads(asset):
+    """Download an archive asset and return its plausible .elf/.bin members."""
+    with _downloaded_archive(asset) as path:
+        members = _read_members(path, asset["name"])
+    return [m for m in members if m.lower().endswith(PAYLOAD_EXTS)]
+
+
+def _fetch_payload(asset, member_name, filename):
+    """Store an asset (or one member of an archive asset) as ``filename``."""
+    if not _is_archive(asset["name"]):
+        if not download_file(asset["browser_download_url"], filename):
+            raise MirrorError("Failed to download the payload asset.")
+        return
     PAYLOADS_DIR.mkdir(parents=True, exist_ok=True)
-    filepath = PAYLOADS_DIR / filename
-    with tempfile.NamedTemporaryFile(delete=False) as tmp_file:
-        tmp_path = tmp_file.name
-    try:
-        req = urllib.request.Request(gh_url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req) as response, open(tmp_path, "wb") as f:
-            f.write(response.read())
-
-        with zipfile.ZipFile(tmp_path, "r") as z:
-            elf_files = [n for n in z.namelist() if n.lower().endswith(".elf")]
-            if not extract_file:
-                if len(elf_files) == 1:
-                    extract_file = elf_files[0]
-                elif len(elf_files) > 1:
-                    raise ZipExtractNeeded(elf_files)
-                else:
-                    raise MirrorError("No .elf files found in zip.")
-            elif extract_file not in z.namelist():
-                raise MirrorError(f"{extract_file} not found in zip.")
-
-            with z.open(extract_file) as src, open(filepath, "wb") as dst:
-                shutil.copyfileobj(src, dst)
-        return extract_file
-    except (ZipExtractNeeded, MirrorError):
-        raise
-    except Exception as e:
-        raise MirrorError(f"Error processing zip: {e}") from e
-    finally:
-        if os.path.exists(tmp_path):
-            os.remove(tmp_path)
+    print(f"  Extracting {filename} from {asset['name']}...")
+    with _downloaded_archive(asset) as path:
+        _extract_member(path, asset["name"], member_name, PAYLOADS_DIR / filename)
 
 
-def _list_zip_members(gh_url):
-    """Download the ZIP at ``gh_url`` and return its plausible .elf/.bin member names."""
-    with tempfile.NamedTemporaryFile(delete=False) as tmp_file:
-        tmp_path = tmp_file.name
-    try:
-        req = urllib.request.Request(gh_url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req) as response, open(tmp_path, "wb") as f:
-            f.write(response.read())
-        with zipfile.ZipFile(tmp_path, "r") as z:
-            return [n for n in z.namelist() if n.lower().endswith((".elf", ".bin"))]
-    except (OSError, zipfile.BadZipFile) as e:
-        raise MirrorError(f"Error processing zip: {e}") from e
-    finally:
-        if os.path.exists(tmp_path):
-            os.remove(tmp_path)
+def _payload_filename(stem, version, asset_name, member_name):
+    """``<stem>_<version>.<ext>``, with the extension of the actual payload."""
+    source = member_name if _is_archive(asset_name) else asset_name
+    ext = source.rsplit(".", 1)[1] if source and "." in source else "bin"
+    return f"{stem}_{version}.{ext}"
+
+
+def _filename_stem(item):
+    """The part of an item's filename before ``_<version>.<ext>``.
+
+    Kept for the lifetime of a mirror, so its files are never renamed.
+    """
+    base = (item.get("filename") or "").rsplit(".", 1)[0]
+    suffix = f"_{item.get('version')}"
+    if item.get("version") and base.endswith(suffix) and len(base) > len(suffix):
+        return base[:-len(suffix)]
+    return item["name"]
 
 
 def list_candidates(assets):
     """Build the flattened candidate list for a release's assets.
 
-    One entry per plausible top-level asset (.elf/.bin/.zip), plus — for any
-    top-level asset that is a .zip — one entry per plausible .elf/.bin member
-    inside it. ZIP contents are only probed when the ZIP is itself a
-    plausible top-level candidate alongside others (i.e. we still skip
-    probing when a non-ZIP asset already makes the release unambiguous),
-    mirroring add_payload's historical elf/bin-over-zip preference.
+    One entry per plausible top-level asset (.elf/.bin), plus one entry per
+    plausible .elf/.bin member inside every .zip/.rar asset. Archives are not
+    probed when a single direct asset already makes the release unambiguous.
 
     Returns a list of dicts: {"asset_name", "member_name", "label"}.
     """
-    plausible = [a for a in assets if a["name"].lower().endswith((".elf", ".bin", ".zip"))]
-    non_zip = [a for a in plausible if not a["name"].lower().endswith(".zip")]
-    zips = [a for a in plausible if a["name"].lower().endswith(".zip")]
+    plausible = [a for a in assets if a["name"].lower().endswith(PAYLOAD_EXTS + ARCHIVE_EXTS)]
+    direct = [a for a in plausible if not _is_archive(a["name"])]
+    archives = [a for a in plausible if _is_archive(a["name"])]
 
-    # Fast path: a single non-zip asset and nothing else plausible — no need
-    # to probe any zip contents at all.
-    if len(non_zip) == 1 and not zips:
-        a = non_zip[0]
+    # Fast path: a single direct asset and nothing else plausible — no need
+    # to probe any archive contents at all.
+    if len(direct) == 1 and not archives:
+        a = direct[0]
         return [{"asset_name": a["name"], "member_name": None, "label": a["name"]}]
     if len(plausible) == 1:
         a = plausible[0]
-        if a["name"].lower().endswith(".zip"):
-            members = _list_zip_members(a["browser_download_url"])
+        if _is_archive(a["name"]):
+            members = _list_archive_payloads(a)
             if len(members) == 1:
                 return [{
                     "asset_name": a["name"], "member_name": members[0],
@@ -576,10 +815,10 @@ def list_candidates(assets):
         return [{"asset_name": a["name"], "member_name": None, "label": a["name"]}]
 
     candidates = []
-    for a in non_zip:
+    for a in direct:
         candidates.append({"asset_name": a["name"], "member_name": None, "label": a["name"]})
-    for a in zips:
-        members = _list_zip_members(a["browser_download_url"])
+    for a in archives:
+        members = _list_archive_payloads(a)
         for m in members:
             candidates.append({
                 "asset_name": a["name"], "member_name": m, "label": f"{a['name']} → {m}",
@@ -590,7 +829,7 @@ def list_candidates(assets):
 def resolve_candidate(assets, asset_name=None, member_name=None):
     """Resolve a release's assets down to exactly one candidate.
 
-    If ``asset_name`` (and, for a ZIP, ``member_name``) is given, that exact
+    If ``asset_name`` (and, for an archive, ``member_name``) is given, that exact
     candidate is used (after validating it still exists). Otherwise, builds
     the flattened list via :func:`list_candidates`: exactly one candidate is
     auto-selected, more than one raises :class:`AmbiguousAssetError`.
@@ -601,14 +840,16 @@ def resolve_candidate(assets, asset_name=None, member_name=None):
         asset = next((a for a in assets if a["name"] == asset_name), None)
         if not asset:
             raise MirrorError(f"Asset {asset_name!r} not found in the latest release.")
-        if asset["name"].lower().endswith(".zip"):
-            members = _list_zip_members(asset["browser_download_url"])
+        if _is_archive(asset["name"]):
+            members = _list_archive_payloads(asset)
             if member_name:
                 if member_name not in members:
                     raise MirrorError(f"{member_name!r} not found in {asset_name!r}.")
                 return {"asset": asset, "member_name": member_name}
             if len(members) == 1:
                 return {"asset": asset, "member_name": members[0]}
+            if not members:
+                raise MirrorError(f"No .elf or .bin files found in {asset_name!r}.")
             raise AmbiguousAssetError([
                 {"asset_name": asset["name"], "member_name": m, "label": f"{asset['name']} → {m}"}
                 for m in members
@@ -617,7 +858,7 @@ def resolve_candidate(assets, asset_name=None, member_name=None):
 
     candidates = list_candidates(assets)
     if not candidates:
-        raise MirrorError("Could not find a suitable .elf, .bin or .zip asset in the latest release.")
+        raise MirrorError("Could not find a suitable .elf, .bin, .zip or .rar asset in the latest release.")
     if len(candidates) > 1:
         raise AmbiguousAssetError(candidates)
     chosen = candidates[0]
@@ -625,33 +866,148 @@ def resolve_candidate(assets, asset_name=None, member_name=None):
     return {"asset": asset, "member_name": chosen["member_name"]}
 
 
-def select_update_asset(assets, item):
-    """Resolve the asset to use for an automatic update of an *existing* payload.
+def asset_signature(filename, version):
+    """What identifies a release file across versions.
 
-    Deterministic: filters strictly by the item's stored ``asset_pattern``
-    (exact top-level asset filename) and, for a ZIP, its stored
-    ``extract_file`` member — no scoring, no prompting. Returns
-    ``{"asset": dict, "member_name": str | None}`` or ``None`` if the stored
-    candidate can no longer be found.
+    Drops the release tag, version numbers and build hashes from ``filename``
+    and normalises separators and case, e.g. ``Menu-v0.8.1-f03d22a82-base.elf``
+    -> ``menu-base.elf``. Everything else, such as a variant suffix and the
+    extension, stays significant.
+    """
+    stem, _, ext = filename.lower().rpartition(".")
+    tag = (version or "").lower()
+    for literal in (tag, tag.removeprefix("v")):
+        if re.search(r"\d", literal):
+            # Not inside a longer number: tag "v1" must not hit the 1s of "1.0.1".
+            stem = re.sub(
+                rf"(?<![a-z0-9])(?<!\d\.)v?{re.escape(literal)}(?![a-z0-9]|\.\d)", " ", stem
+            )
+    # Dotted versions, optionally with a pre-release suffix: 1.06.5, v2.0-beta3, 1.7b
+    stem = re.sub(
+        r"(?<![a-z0-9])v?\d+(?:\.\d+)+(?:[-_.]?(?:alpha|beta|rc)[.\d]*)?[a-z]?(?![a-z0-9])",
+        " ", stem,
+    )
+    # Commit hashes and build/date numbers.
+    stem = re.sub(r"(?<![a-z0-9])(?=[0-9a-f]*\d)[0-9a-f]{7,40}(?![a-z0-9])", " ", stem)
+    return "-".join(re.findall(r"[a-z0-9]+", stem)) + "." + ext
+
+
+def _match_name(names, new_version, stored_name, stored_version):
+    """Find ``stored_name`` among ``names`` of another release.
+
+    An exact match wins, otherwise the signatures must match exactly once.
+    Returns ``None`` if there is no match; raises if there are several.
+    """
+    if stored_name in names:
+        return stored_name
+    wanted = asset_signature(stored_name, stored_version)
+    matches = [n for n in names if asset_signature(n, new_version) == wanted]
+    if len(matches) > 1:
+        raise MirrorError(
+            f"Several files in {new_version} could be the new {stored_name}: "
+            f"{', '.join(matches)}. Choose one via Edit."
+        )
+    return matches[0] if matches else None
+
+
+def _match_asset(release, item):
+    """The asset of ``release`` corresponding to the item's stored choice, or None."""
+    assets = release.get("assets") or []
+    name = _match_name(
+        [a["name"] for a in assets], release["tag_name"],
+        item["asset_pattern"], item.get("version"),
+    )
+    return next((a for a in assets if a["name"] == name), None)
+
+
+def _match_member(asset, release, item):
+    """The member of an archive ``asset`` corresponding to the stored choice, or None."""
+    members = _list_archive_payloads(asset)
+    if item.get("extract_file"):
+        return _match_name(
+            members, release["tag_name"], item["extract_file"], item.get("version")
+        )
+    if len(members) > 1:
+        raise MirrorError(f"{asset['name']} contains several files. Choose one via Edit.")
+    return members[0] if members else None
+
+
+def select_update_asset(release, item):
+    """Resolve the file to use for an automatic update of an *existing* payload.
+
+    Deterministic: looks for the item's stored ``asset_pattern`` (and, for an
+    archive, ``extract_file``), ignoring version and build-hash differences —
+    no scoring, no prompting. Returns ``{"asset": dict, "member_name": str |
+    None}`` or ``None`` if this release doesn't contain it.
 
     For legacy items with no stored ``asset_pattern`` (created before this
     function existed), falls back to the original scoring heuristic exactly
     once so a candidate can still be picked and then persisted going forward
     by the caller.
     """
-    asset_pattern = item.get("asset_pattern")
-    if asset_pattern:
-        asset = next((a for a in assets if a["name"] == asset_pattern), None)
-        if not asset:
-            return None
-        member_name = item.get("extract_file")
-        if asset["name"].lower().endswith(".zip") and member_name:
-            members = _list_zip_members(asset["browser_download_url"])
-            if member_name not in members:
-                return None
-        return {"asset": asset, "member_name": member_name}
+    if not item.get("asset_pattern"):
+        return _legacy_score_asset(release.get("assets") or [], item)
+    asset = _match_asset(release, item)
+    if not asset:
+        return None
+    if not _is_archive(asset["name"]):
+        return {"asset": asset, "member_name": None}
+    member_name = _match_member(asset, release, item)
+    return {"asset": asset, "member_name": member_name} if member_name else None
 
-    return _legacy_score_asset(assets, item)
+
+def _leading_version(tag):
+    """The first version number in a tag as a comparable tuple, e.g. (0, 8, 1)."""
+    match = re.search(r"\d+(?:\.\d+)+", tag) or re.search(r"\d+", tag)
+    parts = [int(n) for n in match.group(0).split(".")] if match else []
+    while parts and parts[-1] == 0:
+        parts.pop()
+    return tuple(parts)
+
+
+def _resolve_update(domain, owner, repo, item):
+    """Find the release and file an existing payload should be on.
+
+    Returns ``(release, resolved, warning)``; ``warning`` is a message when the
+    mirror can be resolved but seems to be left behind by upstream. Raises
+    :class:`MirrorError` if its file cannot be identified.
+    """
+    latest = get_latest_release(domain, owner, repo)
+    if not latest:
+        raise MirrorError("Could not fetch releases from the source.")
+    resolved = select_update_asset(latest, item)
+    if resolved:
+        return latest, resolved, None
+
+    missing = (
+        f"{item.get('extract_file') or item.get('asset_pattern') or 'A suitable file'} "
+        f"was not found in {latest['tag_name']}"
+    )
+    if not item.get("asset_pattern"):
+        raise MirrorError(f"{missing}.")
+
+    # The latest release may be another variant; look for ours in recent ones.
+    archives_checked = 0
+    for release in list_recent_releases(domain, owner, repo):
+        if release["tag_name"] == latest["tag_name"]:
+            continue
+        asset = _match_asset(release, item)
+        if not asset:
+            continue
+        if (release.get("published_at") or "")[:10] < (item.get("last_update") or ""):
+            break
+        if _is_archive(asset["name"]):
+            archives_checked += 1
+            if archives_checked > ARCHIVE_SEARCH_LIMIT:
+                break
+        resolved = select_update_asset(release, item)
+        if resolved:
+            behind = _leading_version(latest["tag_name"]) > _leading_version(release["tag_name"])
+            return release, resolved, (
+                f"{missing}; using {release['tag_name']}. Check the file via Edit."
+                if behind else None
+            )
+    raise MirrorError(f"{missing} or any other newer release. Choose the file via Edit.")
 
 
 def _legacy_score_asset(assets, item):
@@ -663,10 +1019,10 @@ def _legacy_score_asset(assets, item):
 
     def score_asset(name):
         name_lower = name.lower()
-        if has_extract and name.endswith(".zip"):
+        if has_extract and _is_archive(name):
             return 20
         if not (name.endswith(".elf") or name.endswith(".bin")
-                or (has_extract and name.endswith(".zip"))):
+                or (has_extract and _is_archive(name))):
             if not name.endswith(preferred_ext):
                 return -1
         score = 0
@@ -690,11 +1046,13 @@ def _legacy_score_asset(assets, item):
         return None
 
     member_name = None
-    if selected["name"].lower().endswith(".zip"):
+    if _is_archive(selected["name"]):
         member_name = item.get("extract_file")
         if not member_name:
-            members = _list_zip_members(selected["browser_download_url"])
-            member_name = members[0] if len(members) == 1 else None
+            members = _list_archive_payloads(selected)
+            if len(members) != 1:
+                return None
+            member_name = members[0]
     return {"asset": selected, "member_name": member_name}
 
 
@@ -751,7 +1109,7 @@ def _resolve_release_and_asset(url, asset_name=None, extract_file=None):
     assets = release.get("assets", [])
 
     if not asset_name:
-        filename_match = re.search(r"/([^/]+\.(elf|bin|zip))$", url)
+        filename_match = re.search(r"/([^/]+\.(elf|bin|zip|rar))$", url)
         if filename_match and any(a["name"] == filename_match.group(1) for a in assets):
             asset_name = filename_match.group(1)
 
@@ -759,7 +1117,7 @@ def _resolve_release_and_asset(url, asset_name=None, extract_file=None):
     return domain, owner, repo, release, resolved["asset"], resolved["member_name"]
 
 
-def add_payload(url, description="", extract_file=None, asset_name=None, title=None, category=None):
+def add_payload(url, description="", extract_file=None, asset_name=None, title=None, category=None, icon=None):
     """Add a new mirror from a release ``url``. Returns the new payload dict.
 
     ``asset_name``/``extract_file`` pin an explicit candidate (as returned by
@@ -768,10 +1126,12 @@ def add_payload(url, description="", extract_file=None, asset_name=None, title=N
     exactly one plausible candidate.
 
     ``title``, if given, is stored as the mirror's display title, and its
-    slug (see :func:`_slugify`) is used as ``name`` instead of the repo name.
+    slug (see :func:`_slugify`) is used as the permanent ``name``. Otherwise
+    both are derived from the repo name.
 
     ``category``, if given, is stored as the mirror's single free-text
-    category.
+    category. ``icon``, if given, is any source accepted by
+    :func:`mirror_icons.normalize_icon`.
 
     Raises :class:`MirrorError` / :class:`DuplicateError` / :class:`AmbiguousAssetError`.
     """
@@ -790,66 +1150,79 @@ def add_payload(url, description="", extract_file=None, asset_name=None, title=N
             _duplicate_candidate_message(source_url, selected_asset["name"], member_name)
         )
 
-    item_name = repo
-    if title and title.strip():
-        slug = _slugify(title)
-        if slug:
-            if any(p.get("name") == slug for p in payloads):
-                raise DuplicateError(f"A payload named {slug!r} already exists.")
-            item_name = slug
+    title = (title or "").strip() or repo
+    item_name = _slugify(title) or payload_id(repo)
+    taken = {p["name"] for p in payloads} | {_filename_stem(p).lower() for p in payloads}
+    if item_name in taken:
+        raise DuplicateError(
+            f"A payload named {item_name!r} already exists. Set a different title."
+        )
+    icon_key, new_icons = _prepare_icon(icon)
 
     new_item = _download_and_build_item(
-        item_name, source_url, release, selected_asset, member_name, description,
+        item_name, item_name, source_url, release, selected_asset, member_name, description,
         title=title, category=category,
     )
+    if icon_key:
+        new_item["icon_key"] = icon_key
     new_item["sort_order"] = max(
         (p.get("sort_order", -1) for p in payloads), default=-1
     ) + 1
     new_item["hidden"] = False
 
     payloads.append(new_item)
-    save_payloads(payloads)
+    save_payloads(payloads, new_icons)
     return reorder_item(new_item)
 
 
-def _download_and_build_item(name, source_url, release, selected_asset, member_name, description, title=None, category=None):
-    """Download the resolved asset (extracting ``member_name`` if it's a ZIP)
-    and build the payload dict. Shared by add_payload and edit_payload."""
-    gh_url = selected_asset["browser_download_url"]
+def _prepare_icon(icon):
+    """Normalise an icon source. Returns ``(icon_key, {icon_key: data URI})``,
+    or ``(None, {})`` for an empty source."""
+    if not icon or not icon.strip():
+        return None, {}
+    # Imported on demand: it needs Pillow, which the GitHub Action doesn't have.
+    import mirror_icons
+
+    try:
+        data_uri = mirror_icons.normalize_icon(icon)
+    except mirror_icons.IconError as e:
+        raise MirrorError(f"Icon: {e}") from e
+    key = hashlib.sha256(data_uri.encode("ascii")).hexdigest()
+    return key, {key: data_uri}
+
+
+def _download_and_build_item(name, stem, source_url, release, selected_asset, member_name, description, title=None, category=None):
+    """Download the resolved asset (extracting ``member_name`` if it's an
+    archive) and build the payload dict. Shared by add_payload and edit_payload."""
     new_version = release["tag_name"]
-    is_zip = selected_asset["name"].lower().endswith(".zip")
-    if is_zip:
-        ext = "elf"
-    else:
-        ext = (selected_asset["name"].rsplit(".", 1)[1]
-               if "." in selected_asset["name"] else "bin")
+    filename = _payload_filename(stem, new_version, selected_asset["name"], member_name)
+    _fetch_payload(selected_asset, member_name, filename)
 
-    filename = f"{name}_{new_version}.{ext}"
-    filepath = PAYLOADS_DIR / filename
-
-    if is_zip:
-        _extract_zip_member(gh_url, filename, member_name)
-    else:
-        if not download_file(gh_url, filename):
-            raise MirrorError("Failed to download the payload asset.")
-
+    title = (title or "").strip()
     new_item = {
         "name": name,
         "filename": filename,
-        "title": (title or "").strip() or None,
+        "title": title if title and title != name else None,
         "url": f"{BASE_URL}/{filename}",
         "source": source_url,
-        "source_direct": gh_url,
+        "source_direct": selected_asset["browser_download_url"],
         "asset_pattern": selected_asset["name"],
         "description": (description or "").strip(),
         "category": (category or "").strip() or None,
         "last_update": release["published_at"][:10],
         "version": new_version,
-        "checksum": calculate_checksum(filepath),
+        "checksum": calculate_checksum(PAYLOADS_DIR / filename),
     }
-    if is_zip and member_name:
+    if member_name:
         new_item["extract_file"] = member_name
     return new_item
+
+
+def _remove_replaced_file(old_item, new_item):
+    """Delete the file ``old_item`` pointed to, unless it's still the current one."""
+    old = old_item.get("filename")
+    if old and old != new_item.get("filename"):
+        (PAYLOADS_DIR / old).unlink(missing_ok=True)
 
 
 def list_candidates_for_payload(name):
@@ -881,30 +1254,23 @@ def list_candidates_for_payload(name):
     assets = release.get("assets", [])
     candidates = list_candidates(assets)
     if not candidates:
-        raise MirrorError("Could not find a suitable .elf, .bin or .zip asset in the latest release.")
+        raise MirrorError("Could not find a suitable .elf, .bin, .zip or .rar asset in the latest release.")
     return candidates
 
 
-def edit_payload(name, url=None, description=None, extract_file=None, asset_name=None, title=None, category=None):
+def edit_payload(name, url=None, description=None, extract_file=None, asset_name=None, title=None, category=None, icon=None):
     """Edit an existing mirror in place. Returns the updated payload dict.
 
-    - If ``url`` is omitted, the mirror's source is left unchanged.
-      ``description``, ``title``, and ``category`` are always patched with no
-      network call. ``category`` follows the same omitted/empty/value
-      convention as ``title``: omitted (``None``) leaves it unchanged, an
-      empty string clears it, any other value replaces it.
-      When ``title`` is set and its slug (see :func:`_slugify`) differs from
-      the mirror's current ``name``, the mirror is renamed: its ``name``,
-      ``filename`` (renamed on disk, not re-downloaded) and ``url`` are
-      updated to match, rejected if the slug collides with a *different*
-      mirror's ``name``. If ``asset_name`` and/or ``extract_file`` name a
-      different candidate than currently stored, the source's latest release
-      is re-fetched and that candidate is downloaded/extracted, without
-      changing the source itself.
-    - If ``url`` is given, the release is re-resolved exactly like
-      add_payload (using ``asset_name``/``extract_file`` as an explicit pick
-      when given), and the item is replaced in place at its current
-      position — its name, filename, url, source, etc. may all change.
+    - A mirror's ``name`` and filename stem never change: ``name`` is published
+      as its permanent id, which Payload Manager ties favorites and autoload to.
+    - ``description``, ``title``, ``category`` and ``icon`` are patched with no
+      contact to the release source. Omitted (``None``) leaves a field
+      unchanged, an empty string clears it, any other value replaces it.
+    - If ``url`` is omitted or unchanged and ``asset_name`` and/or
+      ``extract_file`` name a different candidate than currently stored, the
+      source's latest release is re-fetched and that candidate is used.
+    - If ``url`` is new, the release is re-resolved exactly like add_payload
+      (using ``asset_name``/``extract_file`` as an explicit pick when given).
     - The duplicate-source check excludes the item being edited itself.
 
     Raises :class:`MirrorError` / :class:`DuplicateError` /
@@ -916,34 +1282,36 @@ def edit_payload(name, url=None, description=None, extract_file=None, asset_name
         raise NotFoundError(f"No payload named {name!r}.")
     item = payloads[index]
 
+    # dict(item) keeps everything an edit must not reset: sort_order, hidden, ...
+    updated = dict(item)
+    if description is not None:
+        updated["description"] = description.strip()
+    if category is not None:
+        updated["category"] = category.strip() or None
+    if title is not None:
+        title = title.strip()
+        updated["title"] = title if title and title != name else None
+
     url = url.strip() if url else None
-    source_unchanged = not url or url == item.get("source")
-
-    if source_unchanged:
-        # dict(item) copies sort_order/hidden along with everything else; the
-        # asset-switch sub-branch below only updates via `rebuilt`, which never
-        # carries those keys, so they're preserved without any extra handling.
-        updated = dict(item)
-        if description is not None:
-            updated["description"] = description.strip()
-        if category is not None:
-            updated["category"] = category.strip() or None
-
+    if url and url != item.get("source"):
+        domain, owner, repo, release, asset, member_name = _resolve_release_and_asset(
+            url, asset_name=asset_name, extract_file=extract_file
+        )
+        source_url = f"https://{domain}/{owner}/{repo}/releases"
         others = payloads[:index] + payloads[index + 1:]
-        new_slug = None
-        if title is not None:
-            updated["title"] = title.strip() or None
-            if updated["title"]:
-                slug = _slugify(updated["title"])
-                if slug and slug != item.get("name"):
-                    if any(p.get("name") == slug for p in others):
-                        raise DuplicateError(f"A payload named {slug!r} already exists.")
-                    new_slug = slug
-
-        asset_changed = asset_name is not None and asset_name != item.get("asset_pattern")
-        member_changed = extract_file is not None and extract_file != item.get("extract_file")
-        if asset_changed or member_changed:
-            domain, owner, repo = get_repo_info(item["source"])
+        if _find_duplicate_candidate(others, source_url, asset["name"], member_name):
+            raise DuplicateError(
+                _duplicate_candidate_message(source_url, asset["name"], member_name)
+            )
+        needs_fetch = True
+    else:
+        needs_fetch = (
+            (asset_name is not None and asset_name != item.get("asset_pattern"))
+            or (extract_file is not None and extract_file != item.get("extract_file"))
+        )
+        if needs_fetch:
+            source_url = item["source"]
+            domain, owner, repo = get_repo_info(source_url)
             release = get_latest_release(domain, owner, repo)
             if not release:
                 raise MirrorError(f"Could not fetch latest release for {owner}/{repo} on {domain}.")
@@ -952,79 +1320,37 @@ def edit_payload(name, url=None, description=None, extract_file=None, asset_name
                 asset_name=asset_name or item.get("asset_pattern"),
                 member_name=extract_file,
             )
-            rebuilt = _download_and_build_item(
-                new_slug or updated.get("name", name), updated["source"], release,
-                resolved["asset"], resolved["member_name"], updated.get("description", ""),
-                title=updated.get("title"), category=updated.get("category"),
-            )
-            if item.get("filename") and item["filename"] != rebuilt["filename"]:
-                old_path = PAYLOADS_DIR / item["filename"]
-                if old_path.exists():
-                    old_path.unlink()
-            updated.pop("extract_file", None)
-            updated.update(rebuilt)
-        elif new_slug:
-            # Title-only change that renames the entry: move the existing
-            # file on disk to match the new name, no re-download needed.
-            old_filename = item.get("filename")
-            new_filename = old_filename.replace(item["name"], new_slug, 1) if old_filename else old_filename
-            if old_filename and new_filename != old_filename:
-                old_path = PAYLOADS_DIR / old_filename
-                new_path = PAYLOADS_DIR / new_filename
-                if old_path.exists():
-                    old_path.rename(new_path)
-                updated["filename"] = new_filename
-                updated["url"] = f"{BASE_URL}/{new_filename}"
-            updated["name"] = new_slug
+            asset, member_name = resolved["asset"], resolved["member_name"]
 
-        payloads[index] = updated
-        save_payloads(payloads)
-        return reorder_item(updated)
+    new_icons = {}
+    if icon is not None:
+        updated["icon_key"], new_icons = _prepare_icon(icon)
 
-    # Source URL changed: re-resolve fully, like add_payload, then replace in place.
-    others = payloads[:index] + payloads[index + 1:]
-    domain, owner, repo, release, selected_asset, member_name = _resolve_release_and_asset(
-        url, asset_name=asset_name, extract_file=extract_file
-    )
-    source_url = f"https://{domain}/{owner}/{repo}/releases"
-    if _find_duplicate_candidate(others, source_url, selected_asset["name"], member_name):
-        raise DuplicateError(
-            _duplicate_candidate_message(source_url, selected_asset["name"], member_name)
+    if needs_fetch:
+        rebuilt = _download_and_build_item(
+            name, _filename_stem(item), source_url, release, asset, member_name,
+            updated.get("description"), title=updated.get("title"),
+            category=updated.get("category"),
         )
+        updated.pop("extract_file", None)
+        updated.update(rebuilt)
+        _remove_replaced_file(item, updated)
 
-    new_description = description if description is not None else item.get("description", "")
-    new_title = title if title is not None else item.get("title")
-    new_category = category if category is not None else item.get("category")
-    new_name = repo
-    if new_title and new_title.strip():
-        slug = _slugify(new_title)
-        if slug:
-            if any(p.get("name") == slug for p in others):
-                raise DuplicateError(f"A payload named {slug!r} already exists.")
-            new_name = slug
-    new_item = _download_and_build_item(
-        new_name, source_url, release, selected_asset, member_name, new_description,
-        title=new_title, category=new_category,
-    )
-    # Preserve manual sort order and hidden status across a source URL change —
-    # neither is a side effect a URL edit should reset (see mirror-editing spec).
-    new_item["sort_order"] = item.get("sort_order", 0)
-    new_item["hidden"] = item.get("hidden", False)
+    payloads[index] = updated
+    save_payloads(payloads, new_icons)
+    return reorder_item(updated)
 
-    if item.get("filename") and item["filename"] != new_item["filename"]:
-        old_path = PAYLOADS_DIR / item["filename"]
-        if old_path.exists():
-            old_path.unlink()
 
-    payloads[index] = new_item
-    save_payloads(payloads)
-    return reorder_item(new_item)
+def _update_result(status, item, message, updated=False):
+    return {"updated": updated, "status": status, "item": reorder_item(item), "message": message}
 
 
 def update_one(name, payloads=None, mirror_assets=None, persist=True):
     """Check a single payload for a newer release and download it if needed.
 
-    Returns ``{"updated": bool, "item": dict, "message": str}``.
+    Returns ``{"updated": bool, "status": str, "item": dict, "message": str}``.
+    ``status`` is ``"updated"``, ``"current"``, or ``"attention"`` when the
+    mirror's file could not be identified or fetched, or seems left behind.
     """
     own_list = payloads is None
     if own_list:
@@ -1038,92 +1364,59 @@ def update_one(name, payloads=None, mirror_assets=None, persist=True):
 
     source = item.get("source")
     if not source:
-        return {"updated": False, "item": reorder_item(item), "message": "No source to check."}
+        return _update_result("current", item, "No source to check.")
 
     domain, owner, repo_name = get_repo_info(source)
     if not owner:
-        return {"updated": False, "item": reorder_item(item), "message": "Could not parse source URL."}
+        return _update_result("attention", item, "Could not parse source URL.")
 
-    release = get_latest_release(domain, owner, repo_name)
-    if not release or not release.get("assets"):
-        return {"updated": False, "item": reorder_item(item), "message": "No release/assets found upstream."}
+    try:
+        release, resolved, warning = _resolve_update(domain, owner, repo_name, item)
+    except MirrorError as e:
+        return _update_result("attention", item, str(e))
 
-    resolved = select_update_asset(release["assets"], item)
-    if not resolved:
-        return {"updated": False, "item": reorder_item(item),
-                "message": "Previously selected asset no longer found upstream."}
-    selected_asset = resolved["asset"]
-    resolved_member_name = resolved["member_name"]
-
-    gh_url = selected_asset["browser_download_url"]
-    original_filename = selected_asset["name"]
+    asset, member_name = resolved["asset"], resolved["member_name"]
     new_version = release["tag_name"]
-    new_date = release["published_at"][:10]
-    is_zip = original_filename.endswith(".zip")
-
-    final_name = item.get("name", repo_name)
-    if is_zip:
-        ext = "elf"
-    else:
-        ext = original_filename.rsplit(".", 1)[1] if "." in original_filename else "bin"
-    new_filename = f"{final_name}_{new_version}.{ext}"
-    filepath = PAYLOADS_DIR / new_filename
-
-    # Migration-on-touch: persist the resolved candidate identity so future
-    # checks are deterministic (skip select_update_asset's legacy scoring
-    # fallback entirely once this is recorded).
-    candidate_changed = (
-        item.get("asset_pattern") != selected_asset["name"]
-        or (is_zip and item.get("extract_file") != resolved_member_name)
+    new_filename = _payload_filename(
+        _filename_stem(item), new_version, asset["name"], member_name
     )
-    if candidate_changed:
-        item["asset_pattern"] = selected_asset["name"]
-        if is_zip and resolved_member_name:
-            item["extract_file"] = resolved_member_name
-        elif not is_zip:
-            item.pop("extract_file", None)
 
     needs_download = (
         item.get("version") != new_version
         or item.get("filename") != new_filename
         or new_filename not in mirror_assets
     )
-    if not needs_download:
-        if candidate_changed and own_list and persist:
-            save_payloads(payloads)
-        return {"updated": False, "item": reorder_item(item),
-                "message": f"Already up to date ({new_version})."}
+    # Recorded even without a download, so the next check starts from the file
+    # as it is called in this release.
+    choice_changed = (
+        item.get("asset_pattern") != asset["name"]
+        or item.get("extract_file") != member_name
+    )
+    if needs_download:
+        try:
+            _fetch_payload(asset, member_name, new_filename)
+        except MirrorError as e:
+            return _update_result("attention", item, f"Update skipped: {e}")
+        _remove_replaced_file(item, {"filename": new_filename})
+        item["version"] = new_version
+        item["filename"] = new_filename
+        item["url"] = f"{BASE_URL}/{new_filename}"
+        item["source_direct"] = asset["browser_download_url"]
+        item["last_update"] = release["published_at"][:10]
+        item["checksum"] = calculate_checksum(PAYLOADS_DIR / new_filename)
 
-    # Remove the now-outdated local file.
-    if item.get("filename") and item["filename"] != new_filename:
-        old_path = PAYLOADS_DIR / item["filename"]
-        if old_path.exists():
-            old_path.unlink()
-
-    extract_file = resolved_member_name
-    if is_zip:
-        extract_file = _extract_zip_member(gh_url, new_filename, extract_file)
-    else:
-        if not download_file(gh_url, new_filename):
-            return {"updated": False, "item": reorder_item(item),
-                    "message": "Download failed; update skipped."}
+    if needs_download or choice_changed:
+        item["asset_pattern"] = asset["name"]
         item.pop("extract_file", None)
+        if member_name:
+            item["extract_file"] = member_name
+        if own_list and persist:
+            save_payloads(payloads)
 
-    item["name"] = final_name
-    item["version"] = new_version
-    item["filename"] = new_filename
-    item["url"] = f"{BASE_URL}/{new_filename}"
-    item["source_direct"] = gh_url
-    item["last_update"] = new_date
-    item["checksum"] = calculate_checksum(filepath)
-    item["asset_pattern"] = selected_asset["name"]
-    if extract_file and is_zip:
-        item["extract_file"] = extract_file
-
-    if own_list and persist:
-        save_payloads(payloads)
-    return {"updated": True, "item": reorder_item(item),
-            "message": f"Updated to {new_version}."}
+    message = f"Updated to {new_version}." if needs_download else f"Already up to date ({new_version})."
+    if warning:
+        return _update_result("attention", item, warning, updated=needs_download)
+    return _update_result("updated" if needs_download else "current", item, message, needs_download)
 
 
 def update_all(cleanup=False):
@@ -1136,7 +1429,7 @@ def update_all(cleanup=False):
         try:
             res = update_one(name, payloads=payloads, mirror_assets=mirror_assets)
         except MirrorError as e:
-            res = {"updated": False, "item": reorder_item(item), "message": str(e)}
+            res = _update_result("attention", item, str(e))
         results.append({"name": name, **res})
 
     # Refresh URLs to keep them in sync with filenames (as the original did).

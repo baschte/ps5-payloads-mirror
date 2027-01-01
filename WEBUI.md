@@ -2,12 +2,13 @@
 
 A small React + FastAPI app to manage the mirror from the browser: **add**,
 **update** (single or all), and **remove** mirrored payloads. All actions are
-local — they edit `payloads.json`, the `payloads/` directory and `README.md`.
+local — they edit `payloads.json`, `icons.json`, the `payloads/` directory and `README.md`.
 Publishing to GitHub Releases stays the job of the existing daily GitHub Action.
 
 ## Architecture
 
 - **`mirror_core.py`** — reusable, non-interactive logic (shared by the CLI scripts and the API).
+- **`mirror_icons.py`** — turns an uploaded image or URL into an icon within Payload Manager's limits (needs Pillow; only loaded when an icon is set).
 - **`server/main.py`** — FastAPI backend; also serves the built frontend.
 - **`web/`** — Vite + React + TypeScript frontend, styled with **Tailwind CSS v4** (CSS-first `@theme` tokens) and bundled Fontsource fonts (Bricolage Grotesque / Hanken Grotesk / JetBrains Mono) so it works fully offline. Includes a **light/dark mode** toggle (persisted to `localStorage`, respects the OS preference, no flash on load) driven by `.dark` CSS-variable overrides.
 
@@ -23,6 +24,77 @@ interval is adjustable **1–24 hours** from the UI ("Automatic updates" panel)
 and persisted to `scheduler_config.json` so it survives restarts. Scheduled and
 manual operations are serialized via a shared lock, and `payloads.json` is
 written atomically, so concurrent runs can never corrupt or drop entries.
+
+## How updates find the right file
+
+A mirror remembers the file you chose. Later releases are matched **ignoring
+version numbers, the release tag and build hashes**, so
+`OpenLeonidaMenu-v0.8.0-7f296527.elf` is followed by
+`OpenLeonidaMenu-v0.8.1-f03d22a82.elf`, but never by the `-base.elf` variant.
+The same applies to files inside `.zip` and `.rar` archives.
+
+If the latest release doesn't contain the file, the last 30 releases are
+searched. An older release never replaces a newer one. Each check ends as:
+
+| Status | Meaning |
+| --- | --- |
+| `updated` | A new version was downloaded |
+| `current` | Nothing to do |
+| `attention` | The file wasn't found, several files match, the source or download failed, or a newer version exists without this file |
+
+Mirrors needing attention are listed with the reason in the "Automatic updates"
+panel. Usually upstream renamed the file: open **Edit → Change file…** once.
+
+`.rar` archives are unpacked with `bsdtar`: included in macOS and the Docker
+image, otherwise install `libarchive-tools` (Debian/Ubuntu). Encrypted and
+multi-part archives are not supported.
+
+## Published feed
+
+`payloads.json` follows the
+[custom repository format](https://github.com/itsPLK/ps5-payload-manager/blob/main/CUSTOM_REPOSITORIES.md)
+of PS5 Payload Manager:
+
+```json
+{
+  "name": "Baschtes PS5 Payloads",
+  "icons_url": "icons.json",
+  "payloads": [
+    {
+      "id": "kstuff-ng-14-xx",
+      "name": "Kstuff NG - 14.xx",
+      "filename": "kstuff-ng-14-xx_v1.06.elf",
+      "version": "v1.06",
+      "icon_key": "71724aa9…"
+    }
+  ]
+}
+```
+
+(Shortened; items also carry `url`, `description`, `category`, `last_update`,
+`checksum`, `source` and a few fields this app needs itself.)
+
+- **`id`** is set when a mirror is added and never changes, because Payload
+  Manager ties installed copies, favorites and autoload to it. The management
+  API calls it `name`.
+- **`name`** is the title you can edit at any time (`title` in the API).
+- Editing a title or source therefore never renames the id or the file. To get a
+  different id, remove the mirror and add it again.
+
+**Changed from earlier versions:** the feed's `title` field is gone (read `name`),
+and `name` is no longer an identifier (read `id`). Old files are converted
+automatically on the next write.
+
+### Images
+
+Upload a PNG, JPEG, WebP, GIF or SVG (up to 5 MB), or enter an image URL, a
+GitHub file link or `@github-user` for an avatar. The image is fetched once,
+scaled to at most 128×128 and stored as PNG or JPEG of at most 12,000 characters
+(the format allows 12,288). SVGs are kept as they are and must fit that limit,
+about 9 KB.
+
+Images are published in `icons.json`. Those used only by hidden mirrors stay in
+the git-ignored `hidden_icons.json`.
 
 ## Authentication (optional)
 
@@ -41,8 +113,8 @@ short-lived signed token in an `HttpOnly`, `SameSite=Lax` cookie. The session is
 
 - **Protected**: `/api/*` (except the paths below), plus `/docs`, `/redoc` and
   `/openapi.json`.
-- **Always public**, even with auth on: `GET /payloads.json` (the read-only
-  feed), `GET /api/health` (so the container healthcheck keeps working),
+- **Always public**, even with auth on: `GET /payloads.json` and
+  `GET /icons.json` (the read-only feed), `GET /api/health` (so the container healthcheck keeps working),
   `/api/auth/*`, and the frontend shell (`/`, `/assets/*`) — the login screen
   has to be able to render before you have any credentials, so the JS bundle is
   served unauthenticated. It contains no secrets.
@@ -73,7 +145,7 @@ Details worth knowing:
 
 ## Publish to GitHub (optional)
 
-A **Publish** button commits `payloads.json` + `README.md`, runs `git pull
+A **Publish** button commits `payloads.json`, `icons.json` and `README.md`, runs `git pull
 --rebase`, then pushes — so you can persist edits made in the UI straight to the
 GitHub repo. Enable it by setting **all four** env vars:
 
@@ -120,15 +192,16 @@ reports its state.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/payloads` | List all mirrors |
-| `POST` | `/api/payloads` | Add a mirror `{url, description?, extract_file?}` |
-| `POST` | `/api/payloads/{name}/update` | Update one mirror |
+| `POST` | `/api/payloads` | Add a mirror `{url, title?, description?, category?, icon?, asset_name?, extract_file?}` |
+| `PUT` | `/api/payloads/{name}` | Edit a mirror (same fields; omitted = unchanged, `""` = clear) |
+| `POST` | `/api/payloads/{name}/update` | Update one mirror; returns `status` (see above) |
 | `POST` | `/api/payloads/update-all` | Update every mirror |
 | `DELETE` | `/api/payloads/{name}` | Remove a mirror (local file + JSON) |
-| `GET` | `/api/scheduler` | Scheduler status (enabled, interval, last/next run) |
+| `GET` | `/api/scheduler` | Scheduler status (enabled, interval, last/next run, mirrors needing attention) |
 | `PUT` | `/api/scheduler` | Set `{enabled, interval_hours}` (1–24) |
 | `POST` | `/api/scheduler/run-now` | Trigger an update immediately |
 | `GET` | `/api/git/status` | Whether the Publish button is enabled |
-| `POST` | `/api/git/push` | Commit payloads.json + README.md, rebase, push |
+| `POST` | `/api/git/push` | Commit payloads.json, icons.json + README.md, rebase, push |
 | `GET` | `/api/git/auto-publish` | Auto-publish status (enabled, delay, pending, last result) |
 
 ## Run locally (dev)
@@ -137,12 +210,14 @@ Two terminals:
 
 ```bash
 # 1. Backend (with hot reload) — needs `gh auth login` for github.com sources
-python -m venv .venv && .venv/bin/pip install "fastapi[standard]"
+python -m venv .venv && .venv/bin/pip install -e .
 .venv/bin/fastapi dev server/main.py        # http://localhost:8000
 
 # 2. Frontend dev server (proxies /api -> :8000)
 cd web && npm install && npm run dev         # http://localhost:5173
 ```
+
+Run the backend tests with `.venv/bin/python -m unittest`.
 
 ## Run as a single container
 
@@ -159,6 +234,18 @@ The UI is then on `http://localhost:8000` (or `PORT`). `docker-compose.yml`
 bind-mounts `payloads.json`, `README.md` and `payloads/` so the mirror data
 persists on the host across rebuilds, and adds a `/api/health` healthcheck +
 `restart: unless-stopped`.
+
+### Upgrading to the Payload Manager feed format
+
+An old server process would misread the new file format, so the order matters:
+
+1. Stop the container: `docker compose down`
+2. Push the new code. The GitHub Action converts `payloads.json` on its next run.
+3. Pull on the host: `git pull`
+4. Rebuild and start: `docker compose up -d --build`
+
+To roll back, stop the container, revert the code and restore `payloads.json`
+from the last commit before the change.
 
 ### Plain Docker
 

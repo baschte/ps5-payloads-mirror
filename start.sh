@@ -13,7 +13,7 @@ fi
 
 PYTHON="$VENV_DIR/bin/python"
 
-if ! "$PYTHON" -c "import fastapi" >/dev/null 2>&1; then
+if ! "$PYTHON" -c "import fastapi, jwt, PIL" >/dev/null 2>&1; then
   echo "Installing backend dependencies..."
   "$PYTHON" -m pip install -q -e .
 fi

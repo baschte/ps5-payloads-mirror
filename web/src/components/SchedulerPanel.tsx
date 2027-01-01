@@ -217,6 +217,19 @@ export function SchedulerPanel({ onError, onRunComplete }: SchedulerPanelProps) 
             </dd>
           </div>
         </dl>
+
+        {status && status.attention.length > 0 && (
+          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs dark:border-amber-500/30 dark:bg-amber-500/10">
+            <p className="font-semibold text-amber-700 dark:text-amber-300">Needs attention</p>
+            <ul className="mt-1.5 max-h-40 space-y-1.5 overflow-y-auto">
+              {status.attention.map((a) => (
+                <li key={a.name} className="break-words text-muted">
+                  <span className="font-semibold text-ink">{a.name}</span>: {a.message}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
 
       <div className="mt-5 flex gap-2.5">
