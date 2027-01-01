@@ -118,6 +118,7 @@
       "last_update": "2026-12-27",
       "version": "v1.2.2",
       "checksum": "642e132dbd4323a259a42278d32fd4f6ff8d3d74058b339ac689b5df998fb1b1",
+      "icon_key": "92667664876ebd350c4b70060ca28f91c480049acf713c86b125da47dbee52ae",
       "sort_order": 175,
       "hidden": false
     },
@@ -134,6 +135,7 @@
       "last_update": "2026-12-25",
       "version": "1.0.7",
       "checksum": "cb0f4397febb8ce62c679edc7ac8b0e7cf46d8fa81f8fe26655101dcc367fa02",
+      "icon_key": "a52283ae6ffdf20ea4e9d8377b930dc0bdf0fd857ecd5650ac9e41c83b284093",
       "sort_order": 177,
       "hidden": false
     },
@@ -228,6 +230,7 @@
       "last_update": "2026-12-31",
       "version": "v1.0.1",
       "checksum": "440004e937162c1edb1bcedadbc02d8006fed1320362539565e9eb4f8f8f025a",
+      "icon_key": "e4f6d1d88e181125f908130979fec972473ee322ccff7040ab7d97b5f60acfdd",
       "sort_order": 184,
       "hidden": false
     }
