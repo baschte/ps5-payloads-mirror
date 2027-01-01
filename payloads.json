@@ -184,6 +184,7 @@
       "last_update": "2026-12-31",
       "version": "v0.8.1-menu",
       "checksum": "8162cce0c0c7d6e8f9bb1ab5b58c80441ddc3098c2b109f1feacadf328d121b1",
+      "icon_key": "853b52bdd436ffdde279b72c8a68c9993a172c7c0fc5a0733f0c1da87661de81",
       "sort_order": 181,
       "hidden": false
     },
@@ -199,6 +200,7 @@
       "last_update": "2026-12-31",
       "version": "elnino-v1.0.8",
       "checksum": "040af33f27016ddb3806b93dc70aaa7d64ff3d4b1d8e77122a06902c3e5ff157",
+      "icon_key": "fbe668980444b6b676a19a58eaaf6a98891cc89134291d74bf88b86f06593dd8",
       "sort_order": 182,
       "hidden": false
     },
@@ -215,6 +217,7 @@
       "last_update": "2027-01-01",
       "version": "v1.06-p2k.5",
       "checksum": "525a4442100db8cf5ff9b1b32470554d205b5510a7243d945cffb85f3282281b",
+      "icon_key": "3b36ccc3ede9cf0aed3baea3cddc67d1df892ce9ef5a14104e275ef920270dd1",
       "sort_order": 183,
       "hidden": false
     },
