@@ -324,6 +324,23 @@
       "icon_key": "85c92b313ec0c388ba388ec2519193db80e0410a8f69f362d4fb1137e95fb2ab",
       "sort_order": 190,
       "hidden": false
+    },
+    {
+      "id": "ps5upload",
+      "name": "ps5upload",
+      "filename": "ps5upload_v14.0.26.elf",
+      "url": "https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/ps5upload_v14.0.26.elf",
+      "source": "https://github.com/phantomptr/ps5upload/releases",
+      "source_direct": "https://github.com/phantomptr/ps5upload/releases/download/v14.0.26/ps5upload-14.0.26.elf",
+      "asset_pattern": "ps5upload-14.0.26.elf",
+      "description": "Send games, apps and homebrew to a jailbroken PS5, and manage the console from your computer, phone or browser.",
+      "category": "Console & File Management",
+      "last_update": "2027-01-01",
+      "version": "v14.0.26",
+      "checksum": "95654582521f1f68fe9ef1c757a7dae646bc9e15a91a1b37b04900908c9d5e39",
+      "icon_key": "b6ef75fd74a8f273ed28866afb586049a24ac1941aa55d695df98a108fa9b9f7",
+      "sort_order": 191,
+      "hidden": false
     }
   ]
 }

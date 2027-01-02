@@ -178,6 +178,7 @@ It calls `update_payloads.py`, uploads new assets as GitHub release files (`gh r
 | **ps5-web-file-manager** | `v1.19` | A file manager for PS5 with a web UI. | `2026-12-30` | [Source](https://github.com/owendswang/ps5-web-file-manager/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/ps5-web-file-manager_v1.19.elf) |
 | **nanoDNS** | `0.4a` | Playstation 5 DNS proxy server | `2026-12-24` | [Source](https://github.com/drakmor/nanoDNS/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/nanodns_0.4a.elf) |
 | **ps5-pkg-manager** | `v1.5.2` | A clean and intuitive package manager for PS5 | `2026-12-28` | [Source](https://github.com/itsPLK/ps5-pkg-manager/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/ps5-pkg-manager_v1.5.2.elf) |
+| **ps5upload** | `v14.0.26` | Send games, apps and homebrew to a jailbroken PS5, and manage the console from your computer, phone or browser. | `2027-01-01` | [Source](https://github.com/phantomptr/ps5upload/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/ps5upload_v14.0.26.elf) |
 <!-- PAYLOADS_END -->
 
 ## Support & Suggestions
