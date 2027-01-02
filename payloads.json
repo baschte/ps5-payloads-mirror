@@ -290,6 +290,23 @@
       "icon_key": "46e33ca099f395a8581b00a6585703bc6ca8d6c01829d949c21b93f37cb39f13",
       "sort_order": 188,
       "hidden": false
+    },
+    {
+      "id": "nanodns",
+      "name": "nanoDNS",
+      "filename": "nanodns_0.4a.elf",
+      "url": "https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/nanodns_0.4a.elf",
+      "source": "https://github.com/drakmor/nanoDNS/releases",
+      "source_direct": "https://github.com/drakmor/nanoDNS/releases/download/0.4a/nanodns.elf",
+      "asset_pattern": "nanodns.elf",
+      "description": "Playstation 5 DNS proxy server",
+      "category": "Network Services",
+      "last_update": "2026-12-24",
+      "version": "0.4a",
+      "checksum": "9accb9763d126fd012eb75d870791d6ed104036424d63cefd7bbc37713b1f464",
+      "icon_key": "13afef33e0e36e74eef2b0b1a817150159898076e1366c7f5d319ab4d2dd2ead",
+      "sort_order": 189,
+      "hidden": false
     }
   ]
 }
