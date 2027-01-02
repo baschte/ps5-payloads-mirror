@@ -307,6 +307,23 @@
       "icon_key": "13afef33e0e36e74eef2b0b1a817150159898076e1366c7f5d319ab4d2dd2ead",
       "sort_order": 189,
       "hidden": false
+    },
+    {
+      "id": "ps5-pkg-manager",
+      "name": "ps5-pkg-manager",
+      "filename": "ps5-pkg-manager_v1.5.2.elf",
+      "url": "https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/ps5-pkg-manager_v1.5.2.elf",
+      "source": "https://github.com/itsPLK/ps5-pkg-manager/releases",
+      "source_direct": "https://github.com/itsPLK/ps5-pkg-manager/releases/download/v1.5.2/pkg-manager_v1.5.2.elf",
+      "asset_pattern": "pkg-manager_v1.5.2.elf",
+      "description": "A clean and intuitive package manager for PS5",
+      "category": "Console & File Management",
+      "last_update": "2026-12-28",
+      "version": "v1.5.2",
+      "checksum": "ca0917b574e5ddf9bfc9569e4bbda982486bcb143dd3a0574daa859b555e67d4",
+      "icon_key": "85c92b313ec0c388ba388ec2519193db80e0410a8f69f362d4fb1137e95fb2ab",
+      "sort_order": 190,
+      "hidden": false
     }
   ]
 }

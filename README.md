@@ -177,6 +177,7 @@ It calls `update_payloads.py`, uploads new assets as GitHub release files (`gh r
 | **Webkit Autoloader** | `v0.9.1` | An automated payload loader for exploited PS5 consoles | `2026-12-29` | [Source](https://github.com/itsPLK/ps5-webkit-autoloader/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/ps5-webkit-autoloader_v0.9.1.elf) |
 | **ps5-web-file-manager** | `v1.19` | A file manager for PS5 with a web UI. | `2026-12-30` | [Source](https://github.com/owendswang/ps5-web-file-manager/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/ps5-web-file-manager_v1.19.elf) |
 | **nanoDNS** | `0.4a` | Playstation 5 DNS proxy server | `2026-12-24` | [Source](https://github.com/drakmor/nanoDNS/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/nanodns_0.4a.elf) |
+| **ps5-pkg-manager** | `v1.5.2` | A clean and intuitive package manager for PS5 | `2026-12-28` | [Source](https://github.com/itsPLK/ps5-pkg-manager/releases) | [Download](https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/ps5-pkg-manager_v1.5.2.elf) |
 <!-- PAYLOADS_END -->
 
 ## Support & Suggestions
