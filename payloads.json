@@ -306,6 +306,23 @@
       "icon_key": "b6ef75fd74a8f273ed28866afb586049a24ac1941aa55d695df98a108fa9b9f7",
       "sort_order": 191,
       "hidden": false
+    },
+    {
+      "id": "ps5-app-dumper",
+      "name": "PS5 App Dumper",
+      "filename": "ps5-app-dumper_v2.10.8.elf",
+      "url": "https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/ps5-app-dumper_v2.10.8.elf",
+      "source": "https://github.com/EchoStretch/ps5-app-dumper/releases",
+      "source_direct": "https://github.com/EchoStretch/ps5-app-dumper/releases/download/v2.10.8/ps5-app-dumper_v2.10.8.elf",
+      "asset_pattern": "ps5-app-dumper_v2.10.8.elf",
+      "description": "A small utility to dump PS5 application files from the console's pfsmnt to a USB drive, to the console's own storage, or over the network to a shared folder (SMB) on a PC or NAS",
+      "category": "Game Dumping",
+      "last_update": "2027-01-02",
+      "version": "v2.10.8",
+      "checksum": "4bd650cdce98e68ec16cd717513144574ce3d5a497269b0fbbcb6eb8629195e0",
+      "icon_key": "46fab792f7965547ab21be24f75868db3f65f41509c1fc8cd6e79c8a68c6d1b3",
+      "sort_order": 192,
+      "hidden": false
     }
   ]
 }
