@@ -206,24 +206,6 @@
       "hidden": false
     },
     {
-      "id": "app-dumper",
-      "name": "App Dumper",
-      "filename": "app-dumper_v2.10.8.elf",
-      "url": "https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/app-dumper_v2.10.8.elf",
-      "source": "https://github.com/zefie/ps5-app-dumper/releases",
-      "source_direct": "https://github.com/zefie/ps5-app-dumper/releases/download/v2.10.8/ps5-app-dumper.rar",
-      "asset_pattern": "ps5-app-dumper.rar",
-      "extract_file": "ps5-app-dumper.elf",
-      "description": "Allows to dump games up to latest 14.42 Firmware",
-      "category": "Game Dumping",
-      "last_update": "2027-01-02",
-      "version": "v2.10.8",
-      "checksum": "81feb4490919dede00d52a76eba48a9047ae8e93fa8e1ec3089d183982043353",
-      "icon_key": "46fab792f7965547ab21be24f75868db3f65f41509c1fc8cd6e79c8a68c6d1b3",
-      "sort_order": 185,
-      "hidden": false
-    },
-    {
       "id": "nexhen",
       "name": "nexHEN",
       "filename": "nexhen_v2.00.elf",
@@ -323,6 +305,23 @@
       "checksum": "95654582521f1f68fe9ef1c757a7dae646bc9e15a91a1b37b04900908c9d5e39",
       "icon_key": "b6ef75fd74a8f273ed28866afb586049a24ac1941aa55d695df98a108fa9b9f7",
       "sort_order": 191,
+      "hidden": false
+    },
+    {
+      "id": "app-dumper",
+      "name": "App Dumper",
+      "filename": "app-dumper_v2.10.8.elf",
+      "url": "https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/app-dumper_v2.10.8.elf",
+      "source": "https://github.com/EchoStretch/ps5-app-dumper/releases",
+      "source_direct": "https://github.com/EchoStretch/ps5-app-dumper/releases/download/v2.10.8/ps5-app-dumper_v2.10.8.elf",
+      "asset_pattern": "ps5-app-dumper_v2.10.8.elf",
+      "description": "A small utility to dump PS5 application files from the console's pfsmnt to a USB drive",
+      "category": "Game Dumping",
+      "last_update": "2027-01-02",
+      "version": "v2.10.8",
+      "checksum": "4bd650cdce98e68ec16cd717513144574ce3d5a497269b0fbbcb6eb8629195e0",
+      "icon_key": "46fab792f7965547ab21be24f75868db3f65f41509c1fc8cd6e79c8a68c6d1b3",
+      "sort_order": 192,
       "hidden": false
     }
   ]
