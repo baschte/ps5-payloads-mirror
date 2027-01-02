@@ -254,6 +254,23 @@
       "icon_key": "46fab792f7965547ab21be24f75868db3f65f41509c1fc8cd6e79c8a68c6d1b3",
       "sort_order": 185,
       "hidden": false
+    },
+    {
+      "id": "nexhen",
+      "name": "nexHEN",
+      "filename": "nexhen_v1.50.elf",
+      "url": "https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/nexhen_v1.50.elf",
+      "source": "https://github.com/ItsJokerZz/nexHEN/releases",
+      "source_direct": "https://github.com/ItsJokerZz/nexHEN/releases/download/v1.50/nexHEN-PS5.elf",
+      "asset_pattern": "nexHEN-PS5.elf",
+      "description": "a native toolbox, instant plugins and everything else you need, on both consoles.",
+      "category": "Console & File Management",
+      "last_update": "2026-12-25",
+      "version": "v1.50",
+      "checksum": "90696a2dbda2ba57f0bdc970d88da053cec2b0da5e3f30972ebf9c6ad87caf04",
+      "icon_key": "e3f3a0e82894bc9e03550f06c6effcee9b5e7a36e0a2077ea95f58b96e2c0be5",
+      "sort_order": 186,
+      "hidden": false
     }
   ]
 }
