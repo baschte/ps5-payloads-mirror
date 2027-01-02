@@ -123,23 +123,6 @@
       "hidden": false
     },
     {
-      "id": "kstuff-ng-14-xx",
-      "name": "Kstuff NG - 14.xx",
-      "filename": "kstuff-ng-14-xx_v1.06.elf",
-      "url": "https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/kstuff-ng-14-xx_v1.06.elf",
-      "source": "https://github.com/EchoStretch/kstuff-ng/releases",
-      "source_direct": "https://github.com/EchoStretch/kstuff-ng/releases/download/v1.06/kstuff-14xx.elf",
-      "asset_pattern": "kstuff-14xx.elf",
-      "description": "Kstuff for all FW from 14.00 to 14.42",
-      "category": "Game Mounting & Runtime",
-      "last_update": "2026-12-26",
-      "version": "v1.06",
-      "checksum": "4774ca67f714d2ea2e26b7cd24f59ea949ecf51ecd3545908e84b903046df002",
-      "icon_key": "bfb17e40ad9e638c1eaae93bc8d9a336dab35fd51eaeb7251f122e0b1fd53f8b",
-      "sort_order": 179,
-      "hidden": false
-    },
-    {
       "id": "kstuff-ng",
       "name": "Kstuff NG",
       "filename": "kstuff-ng_v1.07.elf",
@@ -147,7 +130,7 @@
       "source": "https://github.com/EchoStretch/kstuff-ng/releases",
       "source_direct": "https://github.com/EchoStretch/kstuff-ng/releases/download/v1.07/kstuff.elf",
       "asset_pattern": "kstuff.elf",
-      "description": "Kstuff for all FW up to 13.60",
+      "description": "Kstuff for all FW up to 14.42",
       "category": "Game Mounting & Runtime",
       "last_update": "2027-01-02",
       "version": "v1.07",
