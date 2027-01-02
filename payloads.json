@@ -256,6 +256,23 @@
       "icon_key": "e3f3a0e82894bc9e03550f06c6effcee9b5e7a36e0a2077ea95f58b96e2c0be5",
       "sort_order": 186,
       "hidden": false
+    },
+    {
+      "id": "ps5-webkit-autoloader",
+      "name": "Webkit Autoloader",
+      "filename": "ps5-webkit-autoloader_v0.9.1.elf",
+      "url": "https://github.com/baschte/ps5-payloads-mirror/releases/download/payloads-mirror/ps5-webkit-autoloader_v0.9.1.elf",
+      "source": "https://github.com/itsPLK/ps5-webkit-autoloader/releases",
+      "source_direct": "https://github.com/itsPLK/ps5-webkit-autoloader/releases/download/v0.9.1/webkit-autoloader-installer_v0.9.1.elf",
+      "asset_pattern": "webkit-autoloader-installer_v0.9.1.elf",
+      "description": "An automated payload loader for exploited PS5 consoles",
+      "category": "Jailbreak",
+      "last_update": "2026-12-29",
+      "version": "v0.9.1",
+      "checksum": "ef36d77f5bc83fca3a580326c6cef74820b96321578d7d344ec246f858271904",
+      "icon_key": "cf0638e2449462e5df0467fbebb46f4404b66374650ce0dec4457408252815c7",
+      "sort_order": 187,
+      "hidden": false
     }
   ]
 }
